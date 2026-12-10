@@ -99,6 +99,11 @@ jobs:
           s = s.replace(marker, bridge + marker, 1)
           kt.write_text(s, encoding='utf-8')
 
+          gradle_file = root / 'app/build.gradle.kts'
+          gradle_text = gradle_file.read_text(encoding='utf-8')
+          gradle_text = gradle_text.replace('android { namespace = "ir.mokeb.lan"; compileSdk = 35', 'android { namespace = "ir.mokeb.lan"; compileSdk = 35; compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }')
+          gradle_file.write_text(gradle_text, encoding='utf-8')
+
           html = root / 'app/src/main/assets/www/index.html'
           h = html.read_text(encoding='utf-8')
           h = h.replace('.report-result{background:#eff6f2;border-radius:10px;padding:12px;margin-top:12px;line-height:2}',
