@@ -47,6 +47,44 @@ jobs:
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+
+      - name: Harden saved-record rendering for Android WebView
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/assets/www/index.html")
+          s = p.read_text(encoding="utf-8")
+          replacements = [
+            ("function stayDays(g){return Math.max(0,g.outJ-g.inJ)}",
+             "function stayDays(g){const a=Number(g&&g.inJ),b=Number(g&&g.outJ);return Number.isFinite(a)&&Number.isFinite(b)?Math.max(0,b-a):0}"),
+            ("function isPresent(g){const j=todayJdn();return g.inJ<=j&&j<g.outJ}",
+             "function isPresent(g){if(!g||typeof g!=='object')return false;const a=Number(g.inJ),b=Number(g.outJ);if(!Number.isFinite(a)||!Number.isFinite(b))return false;const j=todayJdn();return a<=j&&j<b}"),
+            ("function elapsedDays(g){return Math.max(0,todayJdn()-g.inJ)}",
+             "function elapsedDays(g){const a=Number(g&&g.inJ);return Number.isFinite(a)?Math.max(0,todayJdn()-a):0}"),
+            ("function renderStats(){$('totalCount').textContent=fa(guests.length);$('presentCount').textContent=fa(guests.filter(isPresent).length);$('personDays').textContent=fa(guests.reduce((a,g)=>a+stayDays(g),0))}",
+             "function renderStats(){const rows=guests.filter(g=>g&&typeof g==='object'&&!Array.isArray(g));$('totalCount').textContent=fa(rows.length);$('presentCount').textContent=fa(rows.filter(isPresent).length);$('personDays').textContent=fa(rows.reduce((a,g)=>a+stayDays(g),0))}"),
+            ("function renderList(){const raw=$('search').value.trim().toLowerCase();const q=digits(raw).replace(/\\s/g,'');const arr=guests.filter(g=>{const fields=[g.name,g.personnel,g.admissionNo].map(x=>String(x||'').toLowerCase());return !q||fields.some(x=>digits(x).replace(/\\s/g,'').includes(q)||x.includes(raw))});$('guestList').innerHTML=arr.length?arr.sort((a,b)=>b.inJ-a.inJ).map(guestCard).join(''):(q?'<div class=\"empty\">زائری با این مشخصات پیدا نشد.</div>':'<div class=\"empty\">هنوز مسافری ثبت نشده است.</div>')}",
+             "function renderList(){const raw=$('search').value.trim().toLowerCase();const q=digits(raw).replace(/\\s/g,'');const arr=guests.filter(g=>g&&typeof g==='object'&&!Array.isArray(g)).filter(g=>{const fields=[g.name,g.personnel,g.admissionNo].map(x=>String(x||'').toLowerCase());return !q||fields.some(x=>digits(x).replace(/\\s/g,'').includes(q)||x.includes(raw))});$('guestList').innerHTML=arr.length?arr.sort((a,b)=>(Number(b.inJ)||0)-(Number(a.inJ)||0)).map(guestCard).join(''):(q?'<div class=\"empty\">زائری با این مشخصات پیدا نشد.</div>':'<div class=\"empty\">هنوز مسافری ثبت نشده است.</div>')}")
+          ]
+          for old, new in replacements:
+              if old not in s:
+                  raise SystemExit("Expected source fragment not found; refusing partial patch: " + old[:80])
+              s = s.replace(old, new, 1)
+          old = "function renderDurations(){$('durationList').innerHTML=guests.length?guests.slice().sort((a,b)=>b.inJ-a.inJ).map(g=>`<article class=\"person\"><strong>${esc(g.name)}</strong><div class=\"meta\">از ${fa(g.arrival)} تا ${fa(g.departure)} — <b>${fa(stayDays(g))} روز</b></div></article>`).join(''):'<div class=\"empty\">اطلاعاتی برای گزارش وجود ندارد.</div>'}"
+          new = "function renderDurations(){const rows=guests.filter(g=>g&&typeof g==='object'&&!Array.isArray(g));$('durationList').innerHTML=rows.length?rows.slice().sort((a,b)=>(Number(b.inJ)||0)-(Number(a.inJ)||0)).map(g=>`<article class=\"person\"><strong>${esc(g.name||'بدون نام')}</strong><div class=\"meta\">از ${fa(g.arrival||'—')} تا ${fa(g.departure||'—')} — <b>${fa(stayDays(g))} روز</b></div></article>`).join(''):'<div class=\"empty\">اطلاعاتی برای گزارش وجود ندارد.</div>'}"
+          if old not in s:
+              raise SystemExit("Expected duration renderer not found; refusing partial patch")
+          s = s.replace(old, new, 1)
+          old = "const rows=guests.filter(g=>g.inJ<hi&&g.outJ>lo&&(!personnel||digits(g.personnel).includes(personnel))&&(threshold===null||(isPresent(g)&&elapsedDays(g)>threshold)));"
+          new = "const rows=guests.filter(g=>g&&typeof g==='object'&&!Array.isArray(g)&&Number.isFinite(Number(g.inJ))&&Number.isFinite(Number(g.outJ))).filter(g=>g.inJ<hi&&g.outJ>lo&&(!personnel||digits(g.personnel||'').includes(personnel))&&(threshold===null||(isPresent(g)&&elapsedDays(g)>threshold)));"
+          if old not in s:
+              raise SystemExit("Expected report filter not found; refusing partial patch")
+          s = s.replace(old, new, 1)
+          p.write_text(s, encoding="utf-8")
+          PY
+
       - name: Align Java and Kotlin JVM targets
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
