@@ -52,10 +52,14 @@ jobs:
         shell: bash
         run: |
           cat > ci-jvm-target.gradle <<'EOF'
-          tasks.configureEach { task ->
-            if (task.name.startsWith('compile') && task.name.endsWith('Kotlin')) {
-              task.doFirst {
-                task.kotlinOptions.jvmTarget = '1.8'
+          gradle.projectsEvaluated {
+            rootProject.allprojects { project ->
+              project.tasks.configureEach { task ->
+                if (task.name.startsWith('compile') && task.name.endsWith('Kotlin')) {
+                  task.doFirst {
+                    task.kotlinOptions.jvmTarget = '1.8'
+                  }
+                }
               }
             }
           }
