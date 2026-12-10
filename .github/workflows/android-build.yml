@@ -1,0 +1,138 @@
+name: Build Mokeb Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Extract project archive
+        run: |
+          mkdir -p work
+          python3 - <<'PY'
+          import glob, zipfile, os
+          files = glob.glob('*.zip')
+          if not files:
+              raise SystemExit('Project ZIP was not found in repository root')
+          with zipfile.ZipFile(files[0]) as z:
+              z.extractall('work')
+          PY
+
+      - name: Apply Android WebView and UI fixes
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('work/MokebLanServer')
+          kt = root / 'app/src/main/java/ir/mokeb/lan/MainActivity.kt'
+          s = kt.read_text(encoding='utf-8')
+          s = s.replace('import android.webkit.WebViewClient', '''import android.webkit.WebViewClient
+          import android.webkit.WebChromeClient
+          import android.webkit.JsResult
+          import android.webkit.ConsoleMessage
+          import android.app.AlertDialog
+          import android.util.Log
+          import android.webkit.JavascriptInterface
+          import android.content.ContentValues
+          import android.os.Environment
+          import android.provider.MediaStore
+          import android.util.Base64''')
+          old = 'val web=WebView(this); web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true; web.webViewClient=WebViewClient(); root.addView(web,LinearLayout.LayoutParams(-1,0,1f)); setContentView(root); web.loadUrl("http://127.0.0.1:8765")'
+          new = '''val web=WebView(this); web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true
+            web.webViewClient=object:WebViewClient(){
+             override fun onReceivedError(view:WebView, request:android.webkit.WebResourceRequest, error:android.webkit.WebResourceError){
+              if(request.isForMainFrame) Log.e("MokebWebView", "Load error: ${error.description}")
+             }
+            }
+            web.webChromeClient=object:WebChromeClient(){
+             override fun onConsoleMessage(message:ConsoleMessage):Boolean {
+              val line="${message.message()} (${message.sourceId()}:${message.lineNumber()})"
+              if(message.messageLevel()==ConsoleMessage.MessageLevel.ERROR) Log.e("MokebJS",line) else Log.d("MokebJS",line)
+              return true
+             }
+             override fun onJsAlert(view:WebView, url:String, message:String, result:JsResult):Boolean {
+              AlertDialog.Builder(this@MainActivity).setMessage(message).setPositiveButton("تأیید"){_,_->result.confirm()}.setOnCancelListener{result.cancel()}.show()
+              return true
+             }
+             override fun onJsConfirm(view:WebView, url:String, message:String, result:JsResult):Boolean {
+              AlertDialog.Builder(this@MainActivity).setMessage(message).setPositiveButton("بله"){_,_->result.confirm()}.setNegativeButton("خیر"){_,_->result.cancel()}.setOnCancelListener{result.cancel()}.show()
+              return true
+             }
+            }
+            web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")
+            root.addView(web,LinearLayout.LayoutParams(-1,0,1f)); setContentView(root); web.loadUrl("http://127.0.0.1:8765")'''
+          if old not in s: raise SystemExit('Expected WebView initialization not found')
+          s = s.replace(old, new)
+          marker = 'class MokebServer(private val dir:File):NanoHTTPD(8765){'
+          bridge = '''class AndroidDownloadBridge(private val activity:Activity){
+           @JavascriptInterface fun saveFile(name:String, mime:String, base64:String):Boolean {
+            return try {
+             val safeName=name.substringAfterLast('/').substringAfterLast('\\\\').replace(Regex("[^\\\\p{L}\\\\p{N}._-]"),"_").ifBlank{"backup.json"}
+             val values=ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME,safeName); put(MediaStore.Downloads.MIME_TYPE,mime); put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS) }
+             val uri=activity.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values) ?: return false
+             activity.contentResolver.openOutputStream(uri)?.use { it.write(Base64.decode(base64,Base64.DEFAULT)) } ?: return false
+             true
+            } catch(e:Exception) { Log.e("MokebDownload","Save failed",e); false }
+           }
+          }
+          '''
+          if marker not in s: raise SystemExit('Server class marker not found')
+          s = s.replace(marker, bridge + marker, 1)
+          kt.write_text(s, encoding='utf-8')
+
+          html = root / 'app/src/main/assets/www/index.html'
+          h = html.read_text(encoding='utf-8')
+          h = h.replace('.report-result{background:#eff6f2;border-radius:10px;padding:12px;margin-top:12px;line-height:2}',
+                        '.report-result{background:#eff6f2;border-radius:10px;padding:12px;margin-top:12px;line-height:2}.operation-message{border:1px solid #b9ddc9;background:#eaf7ef;color:#145c4b;border-radius:10px;padding:12px;margin:10px 0;line-height:1.8}.operation-message.error{border-color:#e7bcbc;background:#fff0f0;color:#9f2525}')
+          h = h.replace('<div id="globalAlert" class="report-result hidden" role="status" aria-live="polite"></div>',
+                        '<div id="globalAlert" class="report-result hidden" role="status" aria-live="polite"></div>\\n<div id="operationMessage" class="operation-message hidden" role="status" aria-live="polite"></div>')
+          h = h.replace("const fa=n=>String(n).replace(/\\\\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);",
+                        """const fa=n=>String(n).replace(/\\\\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
+          function showMessage(message,isError=false){const el=$('operationMessage');if(!el)return;el.textContent=String(message);el.classList.toggle('error',!!isError);el.classList.remove('hidden')}
+          window.addEventListener('error',e=>showMessage('خطای داخلی برنامه: '+(e.message||'خطای نامشخص')+' — لطفاً این پیام را گزارش کنید.',true));
+          window.addEventListener('unhandledrejection',e=>showMessage('خطا در اجرای عملیات: '+String(e.reason?.message||e.reason||'نامشخص'),true));""")
+          old_alert = "alert('اطلاعات مسافر ذخیره شد. شماره پذیرش: '+admissionNo)"
+          new_alert = "showMessage('اطلاعات مسافر با موفقیت ذخیره شد. شماره پذیرش: '+admissionNo+' — برای مشاهده اطلاعات، به فهرست مسافران بروید.')"
+          if old_alert not in h: raise SystemExit('Submit success message not found')
+          h = h.replace(old_alert, new_alert, 1)
+          old_tab = "function showTab(id){document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hidden',s.id!==id));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='reports'){runReport();$('alertDays').value=getAlertDays()||'';checkAlerts(false)}}"
+          new_tab = "function showTab(id){try{const target=$(id);if(!target)throw Error('بخش درخواستی پیدا نشد: '+id);document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hidden',s.id!==id));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='list')renderList();if(id==='reports'){runReport();$('alertDays').value=getAlertDays()||'';checkAlerts(false)}if(id==='backup'){/* بخش پشتیبان‌گیری بدون وابستگی به داده‌های گزارش باز می‌شود. */}}catch(err){showMessage('بازکردن این بخش با خطا مواجه شد: '+(err.message||err),true)}}"
+          if old_tab not in h: raise SystemExit('Tab navigation function not found')
+          h = h.replace(old_tab, new_tab, 1)
+          old_download = "function download(name,content,type){const blob=new Blob([content],{type});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}"
+          new_download = """function download(name,content,type){try{if(window.AndroidBridge&&typeof window.AndroidBridge.saveFile==='function'){const blob=new Blob([content],{type});const reader=new FileReader();reader.onload=()=>{try{const b64=String(reader.result).split(',')[1]||'';const ok=window.AndroidBridge.saveFile(name,type,b64);showMessage(ok?'فایل پشتیبان در پوشه Downloads ذخیره شد.':'ذخیره فایل انجام نشد؛ برنامه را در Chrome باز کنید.',!ok)}catch(err){showMessage('ذخیره فایل ناموفق بود: '+(err.message||err),true)}};reader.onerror=()=>showMessage('خواندن فایل پشتیبان ناموفق بود.',true);reader.readAsDataURL(blob);return}const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},30000);showMessage('درخواست تهیه فایل پشتیبان صادر شد.',false)}catch(err){showMessage('تهیه فایل پشتیبان ناموفق بود: '+(err.message||err),true)}}"""
+          if old_download not in h: raise SystemExit('Download function not found')
+          h = h.replace(old_download, new_download, 1)
+          html.write_text(h, encoding='utf-8')
+          PY
+
+      - name: Build debug APK
+        working-directory: work/MokebLanServer
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mokeb-Android-debug-apk
+          path: work/MokebLanServer/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
