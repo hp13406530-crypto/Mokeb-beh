@@ -23,9 +23,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -50,13 +47,34 @@ jobs:
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Align Java and Kotlin JVM targets
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          cat > ci-jvm-target.gradle <<'EOF'
+          allprojects {
+            tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+              sourceCompatibility = '17'
+              targetCompatibility = '17'
+            }
+            tasks.configureEach { task ->
+              if (task.name.startsWith('compile') && task.name.endsWith('Kotlin')) {
+                task.doFirst {
+                  def options = task.extensions.findByName('kotlinOptions')
+                  if (options != null) options.jvmTarget = '17'
+                }
+              }
+            }
+          }
+          EOF
+
       - name: Generate Gradle wrapper
         working-directory: ${{ env.PROJECT_DIR }}
         run: gradle wrapper --gradle-version 8.7
 
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon -I ci-jvm-target.gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
