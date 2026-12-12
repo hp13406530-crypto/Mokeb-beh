@@ -259,7 +259,7 @@ jobs:
           """
           if '</script>' not in html:
               raise SystemExit('HTML script terminator missing')
-          html = html.replace('</script>', hook + '\\n</script>', 1)
+          html = html.replace('</script>', hook + '\n</script>', 1)
           target = Path('work/MokebLanServer/app/src/main/assets/www/index.html')
           target.parent.mkdir(parents=True, exist_ok=True)
           target.write_text(html, encoding='utf-8')
