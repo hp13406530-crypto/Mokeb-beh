@@ -244,7 +244,6 @@ jobs:
           super.onActivityResult(requestCode,resultCode,data)
          }
          override fun onDestroy(){pendingCameraRequest?.deny();pendingCameraRequest=null;super.onDestroy(); if(::server.isInitialized)server.stop()}""")
-          ")
           kreplace("class AndroidDownloadBridge(private val activity:Activity){", """class AndroidScannerBridge(private val activity:MainActivity){
           @JavascriptInterface fun scanBarcode(){activity.runOnUiThread{activity.startNativeBarcodeScan()}}
           }
