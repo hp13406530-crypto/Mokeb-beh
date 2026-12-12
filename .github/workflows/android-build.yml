@@ -198,8 +198,8 @@ jobs:
               global ks
               if old not in ks: raise SystemExit("Kotlin insertion point not found: " + old[:100])
               ks = ks.replace(old, new, 1)
-          kreplace("import android.app.Activity", "import android.app.Activity\nimport android.Manifest\nimport android.content.pm.PackageManager\nimport android.os.Build\nimport android.content.Intent\nimport com.google.zxing.integration.android.IntentIntegrator")
-          kreplace("class MainActivity: Activity() {\n private lateinit var server: MokebServer", "class MainActivity: Activity() {\n private lateinit var server: MokebServer\n private lateinit var webView: WebView")
+          kreplace("import android.app.Activity", "import android.app.Activity\nimport android.app.Dialog\nimport android.Manifest\nimport android.content.pm.PackageManager\nimport android.os.Build\nimport android.content.Intent\nimport android.graphics.Color\nimport android.view.Gravity\nimport android.view.ViewGroup\nimport android.widget.FrameLayout\nimport android.widget.TextView\nimport com.journeyapps.barcodescanner.DecoratedBarcodeView\nimport com.journeyapps.barcodescanner.BarcodeCallback\nimport com.journeyapps.barcodescanner.BarcodeResult\nimport com.google.zxing.ResultPoint\nimport com.google.zxing.integration.android.IntentIntegrator")
+          kreplace("class MainActivity: Activity() {\n private lateinit var server: MokebServer", "class MainActivity: Activity() {\n private lateinit var server: MokebServer\n private lateinit var webView: WebView\n private var scannerDialog: Dialog? = null")
           kreplace("val web=WebView(this); web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true", "val web=WebView(this); webView=web; web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true")
           kreplace('web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")', 'web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")\n  web.addJavascriptInterface(AndroidScannerBridge(this), "AndroidScannerBridge")')
           kreplace(" override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}", """ fun startBarcodeScan(){
@@ -213,8 +213,42 @@ jobs:
           }
           private fun launchBarcodeScanner(){
            try {
-            IntentIntegrator(this).setDesiredBarcodeFormats(IntentIntegrator.ALL_CODE_TYPES).setPrompt("بارکد شماره پرسنلی را مقابل دوربین بگیرید").setBeepEnabled(false).setBarcodeImageEnabled(false).initiateScan()
-           } catch(t:Throwable){ notifyBarcodeError(t) }
+            if(scannerDialog?.isShowing==true) return
+            val dialog=Dialog(this)
+            val root=FrameLayout(this)
+            val scanner=DecoratedBarcodeView(this)
+            root.addView(scanner,FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT))
+            val close=TextView(this)
+            close.text="بستن اسکنر"
+            close.textSize=17f
+            close.setTextColor(Color.WHITE)
+            close.setPadding(28,18,28,18)
+            close.setBackgroundColor(Color.argb(190,0,0,0))
+            val closeParams=FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,FrameLayout.LayoutParams.WRAP_CONTENT,Gravity.TOP or Gravity.END)
+            root.addView(close,closeParams)
+            dialog.setContentView(root)
+            dialog.setOnDismissListener { scanner.pause(); if(scannerDialog===dialog) scannerDialog=null }
+            close.setOnClickListener { dialog.dismiss() }
+            scannerDialog=dialog
+            dialog.show()
+            dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
+            scanner.decodeSingle(object:BarcodeCallback{
+             override fun barcodeResult(result:BarcodeResult){
+              val value=result.text
+              runOnUiThread{
+               if(!value.isNullOrBlank()){
+                dialog.dismiss()
+                if(::webView.isInitialized){
+                 val js="window.onNativeBarcodeResult("+JSONObject.quote(value)+")"
+                 webView.post{webView.evaluateJavascript(js,null)}
+                }
+               }
+              }
+             }
+             override fun possibleResultPoints(resultPoints:List<ResultPoint>){}
+            })
+            scanner.resume()
+           } catch(t:Throwable){ scannerDialog?.dismiss(); notifyBarcodeError(t) }
           }
           private fun notifyBarcodeError(t:Throwable){
            Log.e("MokebScanner","Scanner launch failed",t)
