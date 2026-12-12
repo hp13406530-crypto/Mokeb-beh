@@ -227,7 +227,7 @@ jobs:
                       continue
                   seen_imports.add(stripped)
               clean_lines.append(line)
-          ks = "\\n".join(clean_lines) + "\\n"
+          ks = "\n".join(clean_lines) + "\n"
           kt.write_text(ks, encoding="utf-8")
           PY
 
