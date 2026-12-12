@@ -216,6 +216,18 @@ jobs:
           @JavascriptInterface fun scanBarcode(){activity.runOnUiThread{IntentIntegrator(activity).setDesiredBarcodeFormats(IntentIntegrator.ALL_CODE_TYPES).setPrompt("بارکد شماره پرسنلی را مقابل دوربین بگیرید").setBeepEnabled(false).setBarcodeImageEnabled(false).initiateScan()}}
           }
           class AndroidDownloadBridge(private val activity:Activity){""")
+          # Remove duplicate imports defensively; the project template may already import JSONObject.
+          lines = ks.splitlines()
+          seen_imports = set()
+          clean_lines = []
+          for line in lines:
+              stripped = line.strip()
+              if stripped.startswith("import "):
+                  if stripped in seen_imports:
+                      continue
+                  seen_imports.add(stripped)
+              clean_lines.append(line)
+          ks = "\\n".join(clean_lines) + "\\n"
           kt.write_text(ks, encoding="utf-8")
           PY
 
