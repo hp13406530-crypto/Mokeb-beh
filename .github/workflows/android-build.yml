@@ -130,6 +130,88 @@ jobs:
           html.write_text(h, encoding='utf-8')
           PY
 
+      - name: Add Persian name, current-year duplicate check, and native barcode scanner
+        working-directory: work/MokebLanServer
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path, old, new):
+              p = Path(path)
+              s = p.read_text(encoding="utf-8")
+              if old not in s:
+                  raise SystemExit(f"Expected source fragment missing in {path}: {old[:100]}")
+              p.write_text(s.replace(old, new, 1), encoding="utf-8")
+
+          html = Path("app/src/main/assets/www/index.html")
+          s = html.read_text(encoding="utf-8")
+          s = s.replace(
+              ".grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}",
+              ".grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field-with-action{display:flex;gap:6px;align-items:stretch}.field-with-action input{min-width:0;flex:1}.scan-button{white-space:nowrap;padding:9px 11px;background:#e7f0ec;color:var(--green);border:1px solid #cbd9d3}",
+              1)
+          old = '<div><label for="personnel">شماره پرسنلی *</label><input id="personnel" required maxlength="40" placeholder="شماره پرسنلی"></div>'
+          new = '<div><label for="personnel">شماره پرسنلی *</label><div class="field-with-action"><input id="personnel" required maxlength="40" placeholder="شماره پرسنلی"><button type="button" class="scan-button" id="scanPersonnel">اسکن بارکد</button></div></div>'
+          if old not in s: raise SystemExit("Personnel field not found")
+          s = s.replace(old, new, 1)
+          needle = "function showMessage(message,isError=false){const el=$('operationMessage');if(!el)return;el.textContent=String(message);el.classList.toggle('error',!!isError);el.classList.remove('hidden')}"
+          addition = needle + """
+          window.onNativeBarcodeResult=function(value){if(value){$('personnel').value=String(value).trim();$('personnel').focus();showMessage('شماره پرسنلی از بارکد خوانده شد.')}else showMessage('بارکدی خوانده نشد؛ دوباره تلاش کنید.',true)};
+          $('scanPersonnel').addEventListener('click',()=>{if(window.AndroidScannerBridge&&AndroidScannerBridge.scanBarcode){AndroidScannerBridge.scanBarcode()}else showMessage('بارکدخوان فقط در نسخه نصبی اندروید فعال است.',true)});"""
+          if needle not in s: raise SystemExit("Message function not found")
+          s = s.replace(needle, addition, 1)
+          needle = "function todayJdn(){const t=todayJ();return jalaliToJdn(t.y,t.mo,t.d)}"
+          addition = needle + """
+          function normalizePersonText(value){return String(value??'').normalize('NFC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\\s\\u200c\\u200dـ]/g,'').toLowerCase()}
+          function findDuplicateGuest(name,personnel,arrivalJ,editingId){const currentYear=todayJ().y;if(jdnToJalali(arrivalJ).y!==currentYear)return null;const n=normalizePersonText(name),p=digits(personnel).replace(/\\s/g,'');return guests.find(g=>g.id!==editingId&&Number.isFinite(Number(g.inJ))&&Number.isFinite(Number(g.outJ))&&jdnToJalali(Number(g.inJ)).y===currentYear&&Number(g.outJ)<=arrivalJ&&((n&&normalizePersonText(g.name)===n)||(p&&digits(g.personnel||'').replace(/\\s/g,'')===p)))||null}"""
+          if needle not in s: raise SystemExit("Jalali current-day function not found")
+          s = s.replace(needle, addition, 1)
+          old = "if(!$('personnel').value.trim()){alert('شماره پرسنلی الزامی است.');return}const admissionNo=old?.admissionNo||nextAdmissionNo();"
+          new = "if(!$('personnel').value.trim()){alert('شماره پرسنلی الزامی است.');return}const duplicate=findDuplicateGuest($('fullName').value.trim(),$('personnel').value.trim(),a.j,editId);if(duplicate){alert('مسافر تکراری میباشد\nاین نام یا شماره پرسنلی در همین سال شمسی قبلاً ثبت شده و اقامت قبلی او پایان یافته است.\nشماره پذیرش قبلی: '+(duplicate.admissionNo||'—'));return}const admissionNo=old?.admissionNo||nextAdmissionNo();"
+          if old not in s: raise SystemExit("Admission submit insertion point not found")
+          s = s.replace(old, new, 1)
+          html.write_text(s, encoding="utf-8")
+
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          ms = manifest.read_text(encoding="utf-8")
+          old = '<uses-permission android:name="android.permission.INTERNET"/>'
+          if old not in ms: raise SystemExit("Manifest internet permission not found")
+          manifest.write_text(ms.replace(old, old + '<uses-permission android:name="android.permission.CAMERA"/>', 1), encoding="utf-8")
+
+          gradle = Path("app/build.gradle.kts")
+          gs = gradle.read_text(encoding="utf-8")
+          old = 'dependencies { implementation("org.nanohttpd:nanohttpd:2.3.1") }'
+          new = 'dependencies { implementation("org.nanohttpd:nanohttpd:2.3.1"); implementation("com.journeyapps:zxing-android-embedded:4.3.0") }'
+          if old not in gs: raise SystemExit("Gradle dependency insertion point not found")
+          gradle.write_text(gs.replace(old, new, 1), encoding="utf-8")
+
+          kt = Path("app/src/main/java/ir/mokeb/lan/MainActivity.kt")
+          ks = kt.read_text(encoding="utf-8")
+          def kreplace(old, new):
+              global ks
+              if old not in ks: raise SystemExit("Kotlin insertion point not found: " + old[:100])
+              ks = ks.replace(old, new, 1)
+          kreplace("import android.app.Activity", "import android.app.Activity\nimport android.content.Intent\nimport com.google.zxing.integration.android.IntentIntegrator")
+          kreplace("class MainActivity: Activity() {\n private lateinit var server: MokebServer", "class MainActivity: Activity() {\n private lateinit var server: MokebServer\n private lateinit var webView: WebView")
+          kreplace("val web=WebView(this); web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true", "val web=WebView(this); webView=web; web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true")
+          kreplace('web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")', 'web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")\n  web.addJavascriptInterface(AndroidScannerBridge(this), "AndroidScannerBridge")')
+          kreplace(" override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}", """ override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+          val result=IntentIntegrator.parseActivityResult(requestCode,resultCode,data)
+          if(result!=null){
+           val value=result.contents
+           if(::webView.isInitialized){val js="window.onNativeBarcodeResult("+JSONObject.quote(value)+")";webView.post{webView.evaluateJavascript(js,null)}}
+           return
+          }
+          super.onActivityResult(requestCode,resultCode,data)
+         }
+         override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}""")
+          kreplace("class AndroidDownloadBridge(private val activity:Activity){", """class AndroidScannerBridge(private val activity:Activity){
+          @JavascriptInterface fun scanBarcode(){activity.runOnUiThread{IntentIntegrator(activity).setDesiredBarcodeFormats(IntentIntegrator.ALL_CODE_TYPES).setPrompt("بارکد شماره پرسنلی را مقابل دوربین بگیرید").setBeepEnabled(false).setBarcodeImageEnabled(false).initiateScan()}}
+         }
+         class AndroidDownloadBridge(private val activity:Activity){""")
+          kt.write_text(ks, encoding="utf-8")
+          PY
+
       - name: Build debug APK
         working-directory: work/MokebLanServer
         run: gradle --no-daemon :app:assembleDebug
