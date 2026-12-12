@@ -198,38 +198,50 @@ jobs:
               global ks
               if old not in ks: raise SystemExit("Kotlin insertion point not found: " + old[:100])
               ks = ks.replace(old, new, 1)
-          kreplace("import android.app.Activity", "import android.app.Activity\nimport android.content.Intent\nimport org.json.JSONObject\nimport com.google.zxing.integration.android.IntentIntegrator")
-          kreplace("class MainActivity: Activity() {\n private lateinit var server: MokebServer", "class MainActivity: Activity() {\n private lateinit var server: MokebServer\n private lateinit var webView: WebView")
+          kreplace("import android.app.Activity", "import android.app.Activity\nimport android.content.Intent\nimport com.google.zxing.integration.android.IntentIntegrator")
+          kreplace("class MainActivity: Activity() {\n private lateinit var server: MokebServer", "class MainActivity: Activity() {\n private lateinit var server: MokebServer\n private lateinit var webView: WebView\n private val nativeScanPermissionRequestCode = 7302\n private var pendingNativeScan = false")
           kreplace("val web=WebView(this); web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true", "val web=WebView(this); webView=web; web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true")
-          kreplace('web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")', 'web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")\n  web.addJavascriptInterface(AndroidScannerBridge(this, web), "AndroidScannerBridge")')
-          kreplace(" override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}", """ override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+          kreplace('web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")', 'web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")\n  web.addJavascriptInterface(AndroidScannerBridge(this), "AndroidScannerBridge")')
+          kreplace(" override fun onDestroy(){pendingCameraRequest?.deny();pendingCameraRequest=null;super.onDestroy(); if(::server.isInitialized)server.stop()}", """ override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
+          super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+          if(requestCode==nativeScanPermissionRequestCode){
+           pendingNativeScan=false
+           if(grantResults.isNotEmpty()&&grantResults[0]==PackageManager.PERMISSION_GRANTED) startNativeBarcodeScan()
+           else sendBarcodeError("اجازه دسترسی به دوربین داده نشد.")
+          }
+          if(requestCode==cameraPermissionRequestCode){val req=pendingCameraRequest;pendingCameraRequest=null;if(req!=null){if(grantResults.isNotEmpty()&&grantResults[0]==PackageManager.PERMISSION_GRANTED)req.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else req.deny()}}
+         }
+         fun startNativeBarcodeScan(){
+          if(isFinishing||isDestroyed){sendBarcodeError("صفحه برنامه فعال نیست.");return}
+          if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
+           if(!pendingNativeScan){pendingNativeScan=true;requestPermissions(arrayOf(Manifest.permission.CAMERA),nativeScanPermissionRequestCode)}
+           return
+          }
+          try{
+           IntentIntegrator(this)
+            .setDesiredBarcodeFormats(IntentIntegrator.ALL_CODE_TYPES)
+            .setPrompt("بارکد شماره پرسنلی را مقابل دوربین بگیرید")
+            .setBeepEnabled(false)
+            .setBarcodeImageEnabled(false)
+            .initiateScan()
+          }catch(e:Exception){Log.e("MokebScanner","شروع اسکنر ناموفق بود",e);sendBarcodeError("باز کردن دوربین ناموفق بود: "+(e.message?:e.javaClass.simpleName))}
+         }
+         private fun sendBarcodeError(message:String){
+          if(::webView.isInitialized){val js="window.onNativeBarcodeError && window.onNativeBarcodeError("+JSONObject.quote(message)+")";webView.post{webView.evaluateJavascript(js,null)}}
+         }
+         override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
           val result=IntentIntegrator.parseActivityResult(requestCode,resultCode,data)
           if(result!=null){
            val value=result.contents
-           if(::webView.isInitialized){val js="window.onNativeBarcodeResult("+JSONObject.quote(value)+")";webView.post{webView.evaluateJavascript(js,null)}}
+           if(value.isNullOrBlank()) sendBarcodeError("بارکدی خوانده نشد؛ دوباره تلاش کنید.")
+           else if(::webView.isInitialized){val js="window.onNativeBarcodeResult("+JSONObject.quote(value.trim())+")";webView.post{webView.evaluateJavascript(js,null)}}
            return
           }
           super.onActivityResult(requestCode,resultCode,data)
-          }
-          override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}""")
-          kreplace("class AndroidDownloadBridge(private val activity:Activity){", """class AndroidScannerBridge(private val activity:Activity, private val webView:WebView){
-          @JavascriptInterface fun scanBarcode(){
-           activity.runOnUiThread {
-            try {
-             if(activity.isFinishing || activity.isDestroyed) throw IllegalStateException("صفحه اصلی برنامه فعال نیست")
-             IntentIntegrator(activity)
-              .setDesiredBarcodeFormats(IntentIntegrator.ALL_CODE_TYPES)
-              .setPrompt("بارکد شماره پرسنلی را مقابل دوربین بگیرید")
-              .setBeepEnabled(false)
-              .setBarcodeImageEnabled(false)
-              .initiateScan()
-            } catch(e:Exception) {
-             Log.e("MokebScanner","شروع اسکنر ناموفق بود",e)
-             val msg=JSONObject.quote("باز کردن دوربین ناموفق بود: "+(e.message?:e.javaClass.simpleName))
-             webView.post{webView.evaluateJavascript("window.onNativeBarcodeError && window.onNativeBarcodeError("+msg+")",null)}
-            }
-           }
-          }
+         }
+         override fun onDestroy(){pendingCameraRequest?.deny();pendingCameraRequest=null;super.onDestroy(); if(::server.isInitialized)server.stop()}""")
+          kreplace("class AndroidDownloadBridge(private val activity:Activity){", """class AndroidScannerBridge(private val activity:MainActivity){
+          @JavascriptInterface fun scanBarcode(){activity.runOnUiThread{activity.startNativeBarcodeScan()}}
           }
           class AndroidDownloadBridge(private val activity:Activity){""")
           kt.write_text(ks, encoding="utf-8")
