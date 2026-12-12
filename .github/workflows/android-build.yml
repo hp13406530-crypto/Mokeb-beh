@@ -320,6 +320,27 @@ jobs:
           kt.write_text(ks, encoding="utf-8")
           PY
 
+      - name: Verify final LAN server configuration
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('work/MokebLanServer/app/src/main/java/ir/mokeb/lan/MainActivity.kt')
+          s=p.read_text(encoding='utf-8')
+          checks={
+            'all-interface bind': 'NanoHTTPD("0.0.0.0",8765)' in s,
+            'server start': 'server.start(NanoHTTPD.SOCKET_READ_TIMEOUT,false)' in s,
+            'loopback WebView URL': 'http://127.0.0.1:8765' in s,
+            'LAN API endpoint': '"/api/state"' in s or '"/api/sync"' in s,
+          }
+          for label,ok in checks.items():
+            print(f'{label}: {"OK" if ok else "MISSING"}')
+          if not all(checks.values()):
+            raise SystemExit('Final embedded server configuration verification failed')
+          m=Path('work/MokebLanServer/app/src/main/AndroidManifest.xml').read_text(encoding='utf-8')
+          print('--- Final AndroidManifest.xml ---')
+          print(m)
+          PY
+
       - name: Use latest offline web app and native barcode callback
         run: |
           python3 - <<'PY'
