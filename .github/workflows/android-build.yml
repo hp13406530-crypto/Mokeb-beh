@@ -310,6 +310,23 @@ jobs:
           if 'id="scanBarcodeBtn"' not in html or 'function showMessage' not in html:
               raise SystemExit('Current web app validation failed')
           hook = """
+          // A personnel number belongs to one person across all Jalali years.
+          // Re-admission in a later year remains allowed for the same normalized name.
+          document.addEventListener('submit',function(event){
+            if(!event.target || event.target.id!=='guestForm') return;
+            const editId=$('editId')?.value||'';
+            const name=normalizeIdentity($('fullName')?.value||'');
+            const personnel=normalizePersonnel($('personnel')?.value||'');
+            if(!name||!personnel) return;
+            const owner=guests.find(g=>g.id!==editId &&
+              normalizePersonnel(g.personnel)===personnel &&
+              normalizeIdentity(g.name)!==name);
+            if(owner){
+              event.preventDefault();
+              event.stopImmediatePropagation();
+              alert('این شماره پرسنلی قبلاً برای فرد دیگری با نام «'+owner.name+'» ثبت شده است. هر شماره پرسنلی فقط متعلق به یک نفر است.');
+            }
+          },true);
           window.onNativeBarcodeResult=function(value){
             if(value!==null && value!==undefined && String(value).trim()){
               $('personnel').value=String(value).trim();
