@@ -240,6 +240,7 @@ jobs:
           if 'id="scanBarcodeBtn"' not in html or 'function showMessage' not in html:
               raise SystemExit('Current web app validation failed')
           hook = """
+          window.onNativeBarcodeError=function(message){showMessage(String(message||"خطای نامشخص اسکنر"),true);};
           window.onNativeBarcodeResult=function(value){
             if(value!==null && value!==undefined && String(value).trim()){
               $('personnel').value=String(value).trim();
