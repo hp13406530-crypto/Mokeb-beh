@@ -158,8 +158,8 @@ jobs:
            return
           }
           super.onActivityResult(requestCode,resultCode,data)
-         }
-         override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}""")
+          }
+          override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}""")
           kreplace("class AndroidDownloadBridge(private val activity:Activity){", """class AndroidScannerBridge(private val activity:Activity){
           @JavascriptInterface fun scanBarcode(){activity.runOnUiThread{IntentIntegrator(activity).setDesiredBarcodeFormats(IntentIntegrator.ALL_CODE_TYPES).setPrompt("بارکد شماره پرسنلی را مقابل دوربین بگیرید").setBeepEnabled(false).setBarcodeImageEnabled(false).initiateScan()}}
          }
