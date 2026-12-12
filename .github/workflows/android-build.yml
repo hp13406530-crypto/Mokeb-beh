@@ -213,7 +213,16 @@ jobs:
           }
           override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}""")
           kreplace("class AndroidDownloadBridge(private val activity:Activity){", """class AndroidScannerBridge(private val activity:Activity){
-          @JavascriptInterface fun scanBarcode(){activity.runOnUiThread{IntentIntegrator(activity).setDesiredBarcodeFormats(IntentIntegrator.ALL_CODE_TYPES).setPrompt("بارکد شماره پرسنلی را مقابل دوربین بگیرید").setBeepEnabled(false).setBarcodeImageEnabled(false).initiateScan()}}
+          @JavascriptInterface fun scanBarcode(){
+           activity.runOnUiThread {
+            try {
+             if(activity.isFinishing || activity.isDestroyed) throw IllegalStateException("صفحه اصلی برنامه فعال نیست")
+             IntentIntegrator(activity).setDesiredBarcodeFormats(IntentIntegrator.ALL_CODE_TYPES).setPrompt("بارکد شماره پرسنلی را مقابل دوربین بگیرید").setBeepEnabled(false).setBarcodeImageEnabled(false).initiateScan()
+            } catch(e:Exception) {
+             Log.e("MokebScanner","شروع اسکنر ناموفق بود",e)
+             if(::webView.isInitialized){val msg=JSONObject.quote("باز کردن دوربین ناموفق بود: "+(e.message?:e.javaClass.simpleName));webView.post{webView.evaluateJavascript("window.onNativeBarcodeError && window.onNativeBarcodeError("+msg+")",null)}}
+            }
+           }
           }
           class AndroidDownloadBridge(private val activity:Activity){""")
           kt.write_text(ks, encoding="utf-8")
