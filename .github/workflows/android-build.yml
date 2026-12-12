@@ -103,10 +103,10 @@ jobs:
           gradle_text = gradle_file.read_text(encoding='utf-8')
           gradle_text = gradle_text.replace('android { namespace = "ir.mokeb.lan"; compileSdk = 35', 'android { namespace = "ir.mokeb.lan"; compileSdk = 35; compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }')
           import re
-          if re.search(r'targetSdk\\s*=\\s*\\d+', gradle_text):
-              gradle_text = re.sub(r'targetSdk\\s*=\\s*\\d+', 'targetSdk = 35', gradle_text, count=1)
-          elif re.search(r'defaultConfig\\s*\\{', gradle_text):
-              gradle_text = re.sub(r'(defaultConfig\\s*\\{)', r'\\1\\n        targetSdk = 35', gradle_text, count=1)
+          if re.search(r'targetSdk\s*=\s*\d+', gradle_text):
+              gradle_text = re.sub(r'targetSdk\s*=\s*\d+', 'targetSdk = 35', gradle_text, count=1)
+          elif re.search(r'defaultConfig\s*\{', gradle_text):
+              gradle_text = re.sub(r'(defaultConfig\s*\{)', r'\1\n        targetSdk = 35', gradle_text, count=1)
           else:
               raise SystemExit('defaultConfig block not found; cannot safely set targetSdk')
           gradle_file.write_text(gradle_text, encoding='utf-8')
@@ -116,9 +116,9 @@ jobs:
           h = h.replace('.report-result{background:#eff6f2;border-radius:10px;padding:12px;margin-top:12px;line-height:2}',
                         '.report-result{background:#eff6f2;border-radius:10px;padding:12px;margin-top:12px;line-height:2}.operation-message{border:1px solid #b9ddc9;background:#eaf7ef;color:#145c4b;border-radius:10px;padding:12px;margin:10px 0;line-height:1.8}.operation-message.error{border-color:#e7bcbc;background:#fff0f0;color:#9f2525}')
           h = h.replace('<div id="globalAlert" class="report-result hidden" role="status" aria-live="polite"></div>',
-                        '<div id="globalAlert" class="report-result hidden" role="status" aria-live="polite"></div>\\n<div id="operationMessage" class="operation-message hidden" role="status" aria-live="polite"></div>')
-          h = h.replace("const fa=n=>String(n).replace(/\\\\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);",
-                        """const fa=n=>String(n).replace(/\\\\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
+                        '<div id="globalAlert" class="report-result hidden" role="status" aria-live="polite"></div>\n<div id="operationMessage" class="operation-message hidden" role="status" aria-live="polite"></div>')
+          h = h.replace("const fa=n=>String(n).replace(/\\\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);",
+                        """const fa=n=>String(n).replace(/\\\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
           function showMessage(message,isError=false){const el=$('operationMessage');if(!el)return;el.textContent=String(message);el.classList.toggle('error',!!isError);el.classList.remove('hidden')}
           window.addEventListener('error',e=>showMessage('خطای داخلی برنامه: '+(e.message||'خطای نامشخص')+' — لطفاً این پیام را گزارش کنید.',true));
           window.addEventListener('unhandledrejection',e=>showMessage('خطا در اجرای عملیات: '+String(e.reason?.message||e.reason||'نامشخص'),true));""")
@@ -166,11 +166,11 @@ jobs:
           document.addEventListener('DOMContentLoaded',()=>{const scan=$('scanPersonnel');if(scan)scan.addEventListener('click',()=>{if(window.AndroidScannerBridge&&AndroidScannerBridge.scanBarcode){AndroidScannerBridge.scanBarcode()}else showMessage('بارکدخوان فقط در نسخه نصبی اندروید فعال است.',true)})});
           """
           if '</script>' not in s: raise SystemExit("HTML script closing tag not found")
-          s = s.replace('</script>', barcode_js + '\\n</script>', 1)
+          s = s.replace('</script>', barcode_js + '\n</script>', 1)
           needle = "function todayJdn(){const t=todayJ();return jalaliToJdn(t.y,t.mo,t.d)}"
           addition = needle + """
-          function normalizePersonText(value){return String(value??'').normalize('NFC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\\s\\u200c\\u200dـ]/g,'').toLowerCase()}
-          function findDuplicateGuest(name,personnel,arrivalJ,editingId){const currentYear=todayJ().y;if(jdnToJalali(arrivalJ).y!==currentYear)return null;const n=normalizePersonText(name),p=digits(personnel).replace(/\\s/g,'');return guests.find(g=>g.id!==editingId&&Number.isFinite(Number(g.inJ))&&Number.isFinite(Number(g.outJ))&&jdnToJalali(Number(g.inJ)).y===currentYear&&Number(g.outJ)<=arrivalJ&&((n&&normalizePersonText(g.name)===n)||(p&&digits(g.personnel||'').replace(/\\s/g,'')===p)))||null}"""
+          function normalizePersonText(value){return String(value??'').normalize('NFC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\s\\u200c\\u200dـ]/g,'').toLowerCase()}
+          function findDuplicateGuest(name,personnel,arrivalJ,editingId){const currentYear=todayJ().y;if(jdnToJalali(arrivalJ).y!==currentYear)return null;const n=normalizePersonText(name),p=digits(personnel).replace(/\s/g,'');return guests.find(g=>g.id!==editingId&&Number.isFinite(Number(g.inJ))&&Number.isFinite(Number(g.outJ))&&jdnToJalali(Number(g.inJ)).y===currentYear&&Number(g.outJ)<=arrivalJ&&((n&&normalizePersonText(g.name)===n)||(p&&digits(g.personnel||'').replace(/\s/g,'')===p)))||null}"""
           if needle not in s: raise SystemExit("Jalali current-day function not found")
           s = s.replace(needle, addition, 1)
           old = "if(!$('personnel').value.trim()){alert('شماره پرسنلی الزامی است.');return}const admissionNo=old?.admissionNo||nextAdmissionNo();"
