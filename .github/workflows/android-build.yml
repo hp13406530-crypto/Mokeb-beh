@@ -38,6 +38,23 @@ jobs:
               z.extractall('work')
           PY
 
+      - name: Inspect embedded server startup
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('work/MokebLanServer/app/src/main/java/ir/mokeb/lan/MainActivity.kt')
+          lines=p.read_text(encoding='utf-8').splitlines()
+          keys=('MokebServer','server.start','server =','server=','start(','onCreate','serve(','getLocalIp','8765')
+          for i,line in enumerate(lines,1):
+              if any(k in line for k in keys):
+                  lo=max(1,i-3); hi=min(len(lines),i+5)
+                  print(f'--- MainActivity.kt:{lo}-{hi} ---')
+                  for n in range(lo,hi+1): print(f'{n}: {lines[n-1]}')
+          m=Path('work/MokebLanServer/app/src/main/AndroidManifest.xml')
+          print('--- AndroidManifest.xml ---')
+          print(m.read_text(encoding='utf-8'))
+          PY
+
       - name: Apply Android WebView and UI fixes
         run: |
           python3 - <<'PY'
