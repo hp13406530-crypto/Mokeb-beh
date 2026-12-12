@@ -122,7 +122,7 @@ jobs:
           if needle not in s: raise SystemExit("Jalali current-day function not found")
           s = s.replace(needle, addition, 1)
           old = "if(!$('personnel').value.trim()){alert('شماره پرسنلی الزامی است.');return}const admissionNo=old?.admissionNo||nextAdmissionNo();"
-          new = "if(!$('personnel').value.trim()){alert('شماره پرسنلی الزامی است.');return}const duplicate=findDuplicateGuest($('fullName').value.trim(),$('personnel').value.trim(),a.j,editId);if(duplicate){alert('مسافر تکراری میباشد\\nاین نام یا شماره پرسنلی در همین سال شمسی قبلاً ثبت شده و اقامت قبلی او پایان یافته است.\\nشماره پذیرش قبلی: '+(duplicate.admissionNo||'—'));return}const admissionNo=old?.admissionNo||nextAdmissionNo();"
+          new = "if(!$('personnel').value.trim()){alert('شماره پرسنلی الزامی است.');return}const duplicate=findDuplicateGuest($('fullName').value.trim(),$('personnel').value.trim(),a.j,editId);if(duplicate){alert('مسافر تکراری میباشد\nاین نام یا شماره پرسنلی در همین سال شمسی قبلاً ثبت شده و اقامت قبلی او پایان یافته است.\nشماره پذیرش قبلی: '+(duplicate.admissionNo||'—'));return}const admissionNo=old?.admissionNo||nextAdmissionNo();"
           if old not in s: raise SystemExit("Admission submit insertion point not found")
           s = s.replace(old, new, 1)
           html.write_text(s, encoding="utf-8")
@@ -146,10 +146,10 @@ jobs:
               global ks
               if old not in ks: raise SystemExit("Kotlin insertion point not found: " + old[:100])
               ks = ks.replace(old, new, 1)
-          kreplace("import android.app.Activity", "import android.app.Activity\\nimport android.content.Intent\\nimport com.google.zxing.integration.android.IntentIntegrator")
-          kreplace("class MainActivity: Activity() {\\n private lateinit var server: MokebServer", "class MainActivity: Activity() {\\n private lateinit var server: MokebServer\\n private lateinit var webView: WebView")
+          kreplace("import android.app.Activity", "import android.app.Activity\nimport android.content.Intent\nimport com.google.zxing.integration.android.IntentIntegrator")
+          kreplace("class MainActivity: Activity() {\n private lateinit var server: MokebServer", "class MainActivity: Activity() {\n private lateinit var server: MokebServer\n private lateinit var webView: WebView")
           kreplace("val web=WebView(this); web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true", "val web=WebView(this); webView=web; web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true")
-          kreplace('web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")', 'web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")\\n  web.addJavascriptInterface(AndroidScannerBridge(this), "AndroidScannerBridge")')
+          kreplace('web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")', 'web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")\n  web.addJavascriptInterface(AndroidScannerBridge(this), "AndroidScannerBridge")')
           kreplace(" override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}", """ override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
           val result=IntentIntegrator.parseActivityResult(requestCode,resultCode,data)
           if(result!=null){
