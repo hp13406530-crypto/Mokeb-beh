@@ -97,6 +97,11 @@ jobs:
           '''
           if marker not in s: raise SystemExit('Server class marker not found')
           s = s.replace(marker, bridge + marker, 1)
+          # Bind the embedded HTTP server to every network interface, not loopback only.
+          old_server = 'class MokebServer(private val dir:File):NanoHTTPD(8765){'
+          new_server = 'class MokebServer(private val dir:File):NanoHTTPD("0.0.0.0",8765){'
+          if old_server not in s: raise SystemExit('Expected NanoHTTPD server declaration not found')
+          s = s.replace(old_server, new_server, 1)
           kt.write_text(s, encoding='utf-8')
 
           gradle_file = root / 'app/build.gradle.kts'
