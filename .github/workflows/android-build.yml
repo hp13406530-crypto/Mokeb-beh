@@ -154,12 +154,12 @@ jobs:
           new = '<div><label for="personnel">شماره پرسنلی *</label><div class="field-with-action"><input id="personnel" required maxlength="40" placeholder="شماره پرسنلی"><button type="button" class="scan-button" id="scanPersonnel">اسکن بارکد</button></div></div>'
           if old not in s: raise SystemExit("Personnel field not found")
           s = s.replace(old, new, 1)
-          needle = "function showMessage(message,isError=false){const el=$('operationMessage');if(!el)return;el.textContent=String(message);el.classList.toggle('error',!!isError);el.classList.remove('hidden')}"
-          addition = needle + """
+          barcode_js = """
           window.onNativeBarcodeResult=function(value){if(value){$('personnel').value=String(value).trim();$('personnel').focus();showMessage('شماره پرسنلی از بارکد خوانده شد.')}else showMessage('بارکدی خوانده نشد؛ دوباره تلاش کنید.',true)};
-          $('scanPersonnel').addEventListener('click',()=>{if(window.AndroidScannerBridge&&AndroidScannerBridge.scanBarcode){AndroidScannerBridge.scanBarcode()}else showMessage('بارکدخوان فقط در نسخه نصبی اندروید فعال است.',true)});"""
-          if needle not in s: raise SystemExit("Message function not found")
-          s = s.replace(needle, addition, 1)
+          document.addEventListener('DOMContentLoaded',()=>{const scan=$('scanPersonnel');if(scan)scan.addEventListener('click',()=>{if(window.AndroidScannerBridge&&AndroidScannerBridge.scanBarcode){AndroidScannerBridge.scanBarcode()}else showMessage('بارکدخوان فقط در نسخه نصبی اندروید فعال است.',true)})});
+          """
+          if '</script>' not in s: raise SystemExit("HTML script closing tag not found")
+          s = s.replace('</script>', barcode_js + '\\n</script>', 1)
           needle = "function todayJdn(){const t=todayJ();return jalaliToJdn(t.y,t.mo,t.d)}"
           addition = needle + """
           function normalizePersonText(value){return String(value??'').normalize('NFC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\\s\\u200c\\u200dـ]/g,'').toLowerCase()}
