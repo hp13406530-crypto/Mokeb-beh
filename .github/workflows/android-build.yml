@@ -198,22 +198,55 @@ jobs:
               global ks
               if old not in ks: raise SystemExit("Kotlin insertion point not found: " + old[:100])
               ks = ks.replace(old, new, 1)
-          kreplace("import android.app.Activity", "import android.app.Activity\nimport android.content.Intent\nimport com.google.zxing.integration.android.IntentIntegrator")
+          kreplace("import android.app.Activity", "import android.app.Activity\nimport android.Manifest\nimport android.content.pm.PackageManager\nimport android.os.Build\nimport android.content.Intent\nimport com.google.zxing.integration.android.IntentIntegrator")
           kreplace("class MainActivity: Activity() {\n private lateinit var server: MokebServer", "class MainActivity: Activity() {\n private lateinit var server: MokebServer\n private lateinit var webView: WebView")
           kreplace("val web=WebView(this); web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true", "val web=WebView(this); webView=web; web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true")
           kreplace('web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")', 'web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")\n  web.addJavascriptInterface(AndroidScannerBridge(this), "AndroidScannerBridge")')
-          kreplace(" override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}", """ override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
-          val result=IntentIntegrator.parseActivityResult(requestCode,resultCode,data)
-          if(result!=null){
-           val value=result.contents
-           if(::webView.isInitialized){val js="window.onNativeBarcodeResult("+JSONObject.quote(value)+")";webView.post{webView.evaluateJavascript(js,null)}}
-           return
+          kreplace(" override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}", """ fun startBarcodeScan(){
+          try {
+           if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(arrayOf(Manifest.permission.CAMERA),9021)
+            return
+           }
+           launchBarcodeScanner()
+          } catch(t:Throwable){ notifyBarcodeError(t) }
           }
-          super.onActivityResult(requestCode,resultCode,data)
+          private fun launchBarcodeScanner(){
+           try {
+            IntentIntegrator(this).setDesiredBarcodeFormats(IntentIntegrator.ALL_CODE_TYPES).setPrompt("بارکد شماره پرسنلی را مقابل دوربین بگیرید").setBeepEnabled(false).setBarcodeImageEnabled(false).initiateScan()
+           } catch(t:Throwable){ notifyBarcodeError(t) }
+          }
+          private fun notifyBarcodeError(t:Throwable){
+           Log.e("MokebScanner","Scanner launch failed",t)
+           if(::webView.isInitialized){
+            val js="window.onNativeBarcodeError("+JSONObject.quote(t.message ?: t.javaClass.simpleName)+")"
+            webView.post{webView.evaluateJavascript(js,null)}
+           }
+          }
+          override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
+           super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+           if(requestCode==9021){
+            if(grantResults.isNotEmpty() && grantResults[0]==PackageManager.PERMISSION_GRANTED) launchBarcodeScanner()
+            else if(::webView.isInitialized) webView.post{webView.evaluateJavascript("window.onNativeBarcodeError('مجوز دوربین داده نشد')",null)}
+           }
+          }
+          override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+           val result=IntentIntegrator.parseActivityResult(requestCode,resultCode,data)
+           if(result!=null){
+            val value=result.contents
+            if(::webView.isInitialized){val js="window.onNativeBarcodeResult("+JSONObject.quote(value)+")";webView.post{webView.evaluateJavascript(js,null)}}
+            return
+           }
+           super.onActivityResult(requestCode,resultCode,data)
           }
           override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}""")
           kreplace("class AndroidDownloadBridge(private val activity:Activity){", """class AndroidScannerBridge(private val activity:Activity){
-          @JavascriptInterface fun scanBarcode(){activity.runOnUiThread{IntentIntegrator(activity).setDesiredBarcodeFormats(IntentIntegrator.ALL_CODE_TYPES).setPrompt("بارکد شماره پرسنلی را مقابل دوربین بگیرید").setBeepEnabled(false).setBarcodeImageEnabled(false).initiateScan()}}
+          @JavascriptInterface fun scanBarcode(){
+           activity.runOnUiThread{
+            try { (activity as MainActivity).startBarcodeScan() }
+            catch(t:Throwable){ Log.e("MokebScanner","Bridge failure",t) }
+           }
+          }
           }
           class AndroidDownloadBridge(private val activity:Activity){""")
           # Remove duplicate imports defensively; the project template may already import JSONObject.
@@ -252,6 +285,7 @@ jobs:
               showMessage('بارکدی خوانده نشد؛ دوباره تلاش کنید.',true);
             }
           };
+          window.onNativeBarcodeError=function(message){showMessage('خطای اسکنر: '+String(message||'نامشخص'),true)};
           document.addEventListener('click',function(event){
             const button=event.target&&event.target.closest?event.target.closest('#scanBarcodeBtn'):null;
             if(!button)return;
