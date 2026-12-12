@@ -198,10 +198,10 @@ jobs:
               global ks
               if old not in ks: raise SystemExit("Kotlin insertion point not found: " + old[:100])
               ks = ks.replace(old, new, 1)
-          kreplace("import android.app.Activity", "import android.app.Activity\nimport android.content.Intent\nimport com.google.zxing.integration.android.IntentIntegrator")
+          kreplace("import android.app.Activity", "import android.app.Activity\nimport android.content.Intent\nimport org.json.JSONObject\nimport com.google.zxing.integration.android.IntentIntegrator")
           kreplace("class MainActivity: Activity() {\n private lateinit var server: MokebServer", "class MainActivity: Activity() {\n private lateinit var server: MokebServer\n private lateinit var webView: WebView")
           kreplace("val web=WebView(this); web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true", "val web=WebView(this); webView=web; web.settings.javaScriptEnabled=true; web.settings.domStorageEnabled=true")
-          kreplace('web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")', 'web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")\n  web.addJavascriptInterface(AndroidScannerBridge(this), "AndroidScannerBridge")')
+          kreplace('web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")', 'web.addJavascriptInterface(AndroidDownloadBridge(this), "AndroidBridge")\n  web.addJavascriptInterface(AndroidScannerBridge(this, web), "AndroidScannerBridge")')
           kreplace(" override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}", """ override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
           val result=IntentIntegrator.parseActivityResult(requestCode,resultCode,data)
           if(result!=null){
@@ -212,17 +212,24 @@ jobs:
           super.onActivityResult(requestCode,resultCode,data)
           }
           override fun onDestroy(){super.onDestroy(); if(::server.isInitialized)server.stop()}""")
-          kreplace("class AndroidDownloadBridge(private val activity:Activity){", """class AndroidScannerBridge(private val activity:Activity){
+          kreplace("class AndroidDownloadBridge(private val activity:Activity){", """class AndroidScannerBridge(private val activity:Activity, private val webView:WebView){
           @JavascriptInterface fun scanBarcode(){
            activity.runOnUiThread {
             try {
              if(activity.isFinishing || activity.isDestroyed) throw IllegalStateException("صفحه اصلی برنامه فعال نیست")
-             IntentIntegrator(activity).setDesiredBarcodeFormats(IntentIntegrator.ALL_CODE_TYPES).setPrompt("بارکد شماره پرسنلی را مقابل دوربین بگیرید").setBeepEnabled(false).setBarcodeImageEnabled(false).initiateScan()
+             IntentIntegrator(activity)
+              .setDesiredBarcodeFormats(IntentIntegrator.ALL_CODE_TYPES)
+              .setPrompt("بارکد شماره پرسنلی را مقابل دوربین بگیرید")
+              .setBeepEnabled(false)
+              .setBarcodeImageEnabled(false)
+              .initiateScan()
             } catch(e:Exception) {
              Log.e("MokebScanner","شروع اسکنر ناموفق بود",e)
-             if(::webView.isInitialized){val msg=JSONObject.quote("باز کردن دوربین ناموفق بود: "+(e.message?:e.javaClass.simpleName));webView.post{webView.evaluateJavascript("window.onNativeBarcodeError && window.onNativeBarcodeError("+msg+")",null)}}
+             val msg=JSONObject.quote("باز کردن دوربین ناموفق بود: "+(e.message?:e.javaClass.simpleName))
+             webView.post{webView.evaluateJavascript("window.onNativeBarcodeError && window.onNativeBarcodeError("+msg+")",null)}
             }
            }
+          }
           }
           class AndroidDownloadBridge(private val activity:Activity){""")
           kt.write_text(ks, encoding="utf-8")
