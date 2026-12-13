@@ -38,6 +38,23 @@ jobs:
               z.extractall('work')
           PY
 
+      - name: Inspect sync server UTF-8 handling
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('work/MokebLanServer/app/src/main/java/ir/mokeb/lan/MainActivity.kt')
+          lines=p.read_text(encoding='utf-8').splitlines()
+          keys=('api/sync','api/state','IHTTPSession','getInputStream','contentLength','readBytes','readText','Response.Status','application/json','serve(')
+          shown=set()
+          for i,line in enumerate(lines):
+              if any(k.lower() in line.lower() for k in keys):
+                  lo=max(0,i-12); hi=min(len(lines),i+18)
+                  for n in range(lo,hi):
+                      if n not in shown:
+                          print(f'{n+1}: {lines[n]}'); shown.add(n)
+                  print('---')
+          PY
+
       - name: Inspect embedded server startup
         run: |
           python3 - <<'PY'
