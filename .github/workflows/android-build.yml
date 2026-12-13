@@ -454,6 +454,35 @@ jobs:
           PY
           node --check /tmp/mokeb-persian-diagnostic.js
           
+      - name: Export Persian rendering diagnostics
+        working-directory: work/MokebLanServer
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html=Path('app/src/main/assets/www/index.html').read_text(encoding='utf-8')
+          scripts=re.findall(r'<script[^>]*>(.*?)</script>',html,re.S)
+          if not scripts: raise SystemExit('No inline application script found')
+          js='\\n'.join(scripts)
+          terms=('normalizeIdentity','normalizePersonnel','renderList','renderAll','runReport','showTab','function save','function search','innerHTML','localeCompare','btoa','decodeURIComponent','encodeURIComponent')
+          out=['Persian rendering diagnostic report','HTML bytes: '+str(len(html.encode('utf-8'))),'JS bytes: '+str(len(js.encode('utf-8')))]
+          for term in terms:
+            positions=[m.start() for m in re.finditer(re.escape(term),js)]
+            out+=['\\n### '+term+' occurrences='+str(len(positions))]
+            for pos in positions[:6]:
+              out.append(js[max(0,pos-350):min(len(js),pos+1000)].replace('\\n',' ')[:1400])
+          Path('/tmp/mokeb-persian-diagnostic.txt').write_text('\\n'.join(out),encoding='utf-8')
+          print('Diagnostic report exported; bytes:',Path('/tmp/mokeb-persian-diagnostic.txt').stat().st_size)
+          PY
+
+      - name: Upload Persian rendering diagnostic report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mokeb-Persian-Diagnostics
+          path: /tmp/mokeb-persian-diagnostic.txt
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Integrate non-invasive version 35 LAN synchronization
         working-directory: work/MokebLanServer
         run: |
