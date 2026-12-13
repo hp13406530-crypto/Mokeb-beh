@@ -376,6 +376,13 @@ jobs:
           if not source.exists():
               raise SystemExit('Compressed current web app is missing')
           html = bz2.decompress(source.read_bytes()).decode('utf-8')
+          # Keep Persian normalization compatible with older Android System WebView builds.
+          old_locale_lower = ".trim().toLocaleLowerCase('fa')"
+          if old_locale_lower in html:
+              html = html.replace(old_locale_lower, ".trim().toLowerCase()")
+              print('Applied WebView-safe Persian case normalization')
+          else:
+              print('No locale-specific Persian lowercasing found; source left unchanged')
           if 'id="scanBarcodeBtn"' not in html or 'function showMessage' not in html:
               raise SystemExit('Current web app validation failed')
           hook = """
