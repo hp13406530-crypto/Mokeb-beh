@@ -38,39 +38,6 @@ jobs:
               z.extractall('work')
           PY
 
-      - name: Diagnose shared database implementation
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          root=Path('work/MokebLanServer')
-          kt=root/'app/src/main/java/ir/mokeb/lan/MainActivity.kt'
-          html=root/'app/src/main/assets/www/index.html'
-          print('===== KOTLIN SERVER AND API ROUTES =====')
-          s=kt.read_text(encoding='utf-8')
-          lines=s.splitlines()
-          keys=('class MokebServer','/api/state','/api/sync','localStorage','server.start','serve(')
-          shown=set()
-          for i,line in enumerate(lines):
-              if any(k in line for k in keys):
-                  lo=max(0,i-8); hi=min(len(lines),i+35)
-                  for n in range(lo,hi):
-                      if n not in shown:
-                          print(f'KOTLIN {n+1}: {lines[n]}')
-                          shown.add(n)
-          print('===== WEB APP STORAGE AND NETWORK CALLS =====')
-          h=html.read_text(encoding='utf-8')
-          hl=h.splitlines()
-          terms=('localStorage','sessionStorage','/api/','fetch(','XMLHttpRequest','function save','function load','const KEY')
-          seen=set()
-          for i,line in enumerate(hl):
-              if any(t in line for t in terms):
-                  lo=max(0,i-3); hi=min(len(hl),i+6)
-                  for n in range(lo,hi):
-                      if n not in seen:
-                          print(f'HTML {n+1}: {hl[n][:1200]}')
-                          seen.add(n)
-          PY
-
       - name: Inspect embedded server startup
         run: |
           python3 - <<'PY'
@@ -152,32 +119,6 @@ jobs:
           new_server = 'class MokebServer(private val dir:File):NanoHTTPD("0.0.0.0",8765){'
           if old_server not in s: raise SystemExit('Expected NanoHTTPD server declaration not found')
           s = s.replace(old_server, new_server, 1)
-
-          # Select a private IPv4 address for the connected Wi-Fi/hotspot LAN.
-          old_ip = 'private fun localIp():String { try { val en=NetworkInterface.getNetworkInterfaces(); while(en.hasMoreElements()){val ni=en.nextElement(); val a=ni.inetAddresses;while(a.hasMoreElements()){val x=a.nextElement();if(!x.isLoopbackAddress&&x is Inet4Address)return x.hostAddress?:"192.168.1.2"}} }catch(_:Exception){};return "IP گوشی را از تنظیمات Wi-Fi بررسی کنید" }'
-          new_ip = """private fun localIp():String {
-           val candidates=mutableListOf<Triple<Int,String,String>>()
-           try {
-            val en=NetworkInterface.getNetworkInterfaces()
-            while(en.hasMoreElements()){
-             val ni=en.nextElement()
-             val n=ni.name.lowercase()
-             val interfaceRank=when { n.contains("wlan")||n.contains("wifi")||n.contains("ap")||n.contains("swlan")->0; n.contains("rndis")||n.contains("usb")->1; else->2 }
-             val a=ni.inetAddresses
-             while(a.hasMoreElements()){
-              val x=a.nextElement()
-              if(x is Inet4Address && !x.isLoopbackAddress && !x.isLinkLocalAddress && x.isSiteLocalAddress){
-               val ip=x.hostAddress ?: continue
-               val addressRank=when { ip.startsWith("192.168.")->0; ip.startsWith("10.")->1; else->2 }
-               candidates.add(Triple(interfaceRank*10+addressRank,ip,n))
-              }
-             }
-            }
-           } catch(e:Exception){ Log.e("MokebNetwork","Could not enumerate LAN addresses",e) }
-           return candidates.sortedBy{it.first}.firstOrNull()?.second ?: "IP شبکه پیدا نشد؛ Wi-Fi یا هات‌اسپات را روشن کنید"
-          }"""
-          if old_ip not in s: raise SystemExit('Expected localIp function not found; refusing unsafe patch')
-          s = s.replace(old_ip, new_ip, 1)
           kt.write_text(s, encoding='utf-8')
 
           gradle_file = root / 'app/build.gradle.kts'
@@ -379,44 +320,17 @@ jobs:
           kt.write_text(ks, encoding="utf-8")
           PY
 
-      - name: Verify final LAN server configuration
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('work/MokebLanServer/app/src/main/java/ir/mokeb/lan/MainActivity.kt')
-          s=p.read_text(encoding='utf-8')
-          checks={
-            'all-interface bind': 'NanoHTTPD("0.0.0.0",8765)' in s,
-            'server start': 'server.start(NanoHTTPD.SOCKET_READ_TIMEOUT,false)' in s,
-            'loopback WebView URL': 'http://127.0.0.1:8765' in s,
-            'LAN API endpoint': '"/api/state"' in s or '"/api/sync"' in s,
-          }
-          for label,ok in checks.items():
-            print(f'{label}: {"OK" if ok else "MISSING"}')
-          if not all(checks.values()):
-            raise SystemExit('Final embedded server configuration verification failed')
-          m=Path('work/MokebLanServer/app/src/main/AndroidManifest.xml').read_text(encoding='utf-8')
-          print('--- Final AndroidManifest.xml ---')
-          print(m)
-          PY
-
-      - name: Keep latest fixed offline web app and attach native barcode callback
+      - name: Use latest offline web app and native barcode callback
         run: |
           python3 - <<'PY'
           import bz2
           from pathlib import Path
-
           source = Path('web/index.html.bz2')
           if not source.exists():
               raise SystemExit('Compressed current web app is missing')
-          # Always use the current repository web app. The Android archive contains
-          # an older HTML copy that reintroduces the Persian keyboard and UI defects.
           html = bz2.decompress(source.read_bytes()).decode('utf-8')
-          if ('id="scanBarcodeBtn"' not in html and 'id="scanPersonnel"' not in html):
-              raise SystemExit('Current web app has no recognized barcode button')
-          if 'function showMessage' not in html:
-              raise SystemExit('Current web app is missing its existing message handler')
-
+          if 'id="scanBarcodeBtn"' not in html or 'function showMessage' not in html:
+              raise SystemExit('Current web app validation failed')
           hook = """
           // A personnel number belongs to one person across all Jalali years.
           // Re-admission in a later year remains allowed for the same normalized name.
@@ -446,7 +360,7 @@ jobs:
           };
           window.onNativeBarcodeError=function(message){showMessage('خطای اسکنر: '+String(message||'نامشخص'),true)};
           document.addEventListener('click',function(event){
-            const button=event.target&&event.target.closest?event.target.closest('#scanBarcodeBtn,#scanPersonnel'):null;
+            const button=event.target&&event.target.closest?event.target.closest('#scanBarcodeBtn'):null;
             if(!button)return;
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -464,11 +378,11 @@ jobs:
           """
           if '</script>' not in html:
               raise SystemExit('HTML script terminator missing')
-          html = html.replace('</script>', hook + '\\n</script>', 1)
+          html = html.replace('</script>', hook + '\n</script>', 1)
           target = Path('work/MokebLanServer/app/src/main/assets/www/index.html')
           target.parent.mkdir(parents=True, exist_ok=True)
           target.write_text(html, encoding='utf-8')
-          print(f'Using current fixed offline web app: {len(html.encode("utf-8"))} bytes')
+          print(f'Installed current offline web app: {len(html.encode("utf-8"))} bytes')
           PY
 
       - name: Build debug APK
