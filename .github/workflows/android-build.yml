@@ -55,6 +55,19 @@ jobs:
                   print('---')
           PY
 
+      - name: Inspect original app save and render path
+        run: |
+          python3 - <<'PY'
+          import bz2,re
+          from pathlib import Path
+          h=bz2.decompress(Path('web/index.html.bz2').read_bytes()).decode('utf-8')
+          keys=('function save','function renderAll','function renderList','guestForm','function renderGuest','function load')
+          for key in keys:
+              i=h.find(key)
+              print('\\n###',key,'index',i)
+              if i>=0: print(h[max(0,i-500):i+2400])
+          PY
+
       - name: Inspect embedded server startup
         run: |
           python3 - <<'PY'
