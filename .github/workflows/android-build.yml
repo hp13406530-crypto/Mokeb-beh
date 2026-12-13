@@ -414,12 +414,12 @@ jobs:
           # LAN synchronization must work without internet access. Android browsers may
           # report navigator.onLine=false on an isolated Wi-Fi/hotspot even when the
           # local server is reachable, so never gate API sync on internet connectivity.
-          offline_guard = 'if(syncBusy||!navigator.onLine)return;'
+          offline_guard = '||!navigator.onLine'
           if offline_guard not in html:
-              raise SystemExit('Expected offline sync guard was not found in current web app')
-          html = html.replace(offline_guard, 'if(syncBusy)return;', 1)
-          if 'if(syncBusy||!navigator.onLine)return;' in html:
-              raise SystemExit('Offline sync guard still exists after patch')
+              raise SystemExit('Expected offline sync condition was not found in current web app')
+          html = html.replace(offline_guard, '', 1)
+          if offline_guard in html:
+              raise SystemExit('Offline sync condition still exists after patch')
           print('LAN sync offline guard removed: OK')
           hook = """
           // A personnel number belongs to one person across all Jalali years.
