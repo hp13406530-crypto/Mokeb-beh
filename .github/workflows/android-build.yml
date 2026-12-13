@@ -376,6 +376,100 @@ jobs:
             }
           },true);
           """
+          sync_hook = r"""
+          // LAN synchronization: same-origin requests work on Wi-Fi/hotspot without internet.
+          (function(){
+            const DELETED_KEY='mokeb_deleted_ids_v1';
+            const CONFIG_SYNC_KEY='mokeb_config_signature_v1';
+            let syncBusy=false, syncTimer=null, lastSyncAt=0;
+            function readDeleted(){try{return JSON.parse(localStorage.getItem(DELETED_KEY)||'[]')}catch(_){return []}}
+            function writeGuests(){localStorage.setItem(KEY,JSON.stringify(guests))}
+            function ensureSyncMetadata(){
+              let changed=false;
+              guests.forEach((g,index)=>{
+                if(!g.id){g.id=CLIENT_ID+'-'+Date.now().toString(36)+'-'+index+'-'+Math.random().toString(36).slice(2,7);changed=true}
+                if(!Number.isFinite(Number(g.updatedAt))){g.updatedAt=Date.now();changed=true}
+              });
+              if(changed)writeGuests();
+            }
+            function localConfig(){
+              const capacity=Math.max(0,Number(localStorage.getItem(CAPACITY_KEY)||0)||0);
+              const alertDays=Math.max(0,Number(localStorage.getItem(ALERT_KEY)||0)||0);
+              const signature=capacity+'|'+alertDays;
+              let configTime=Number(localStorage.getItem('mokeb_config_time_v1')||0);
+              if(localStorage.getItem(CONFIG_SYNC_KEY)!==signature){
+                configTime=Date.now();
+                localStorage.setItem(CONFIG_SYNC_KEY,signature);
+                localStorage.setItem('mokeb_config_time_v1',String(configTime));
+              }
+              return {capacity,alertDays,configTime};
+            }
+            function mergeServerState(state){
+              if(!state||!Array.isArray(state.records))return false;
+              const deleted=new Set([...(Array.isArray(state.deletedIds)?state.deletedIds:[]),...readDeleted()]);
+              const map=new Map();
+              guests.forEach(g=>{if(g&&g.id&&!deleted.has(String(g.id)))map.set(String(g.id),g)});
+              state.records.forEach(g=>{
+                if(!g||!g.id||deleted.has(String(g.id)))return;
+                const id=String(g.id),old=map.get(id);
+                if(!old||Number(g.updatedAt||0)>=Number(old.updatedAt||0))map.set(id,g);
+              });
+              const merged=Array.from(map.values());
+              const before=JSON.stringify(guests);
+              guests=merged;
+              writeGuests();
+              const serverConfigTime=Number(state.configTime||0);
+              const localTime=Number(localStorage.getItem('mokeb_config_time_v1')||0);
+              if(serverConfigTime>localTime){
+                if(Number(state.capacity)>0)localStorage.setItem(CAPACITY_KEY,String(state.capacity));
+                if(Number(state.alertDays)>0)localStorage.setItem(ALERT_KEY,String(state.alertDays));
+                localStorage.setItem('mokeb_config_time_v1',String(serverConfigTime));
+                localStorage.setItem(CONFIG_SYNC_KEY,(Number(state.capacity)||0)+'|'+(Number(state.alertDays)||0));
+              }
+              if(before!==JSON.stringify(guests)){
+                try{renderAll();updateCapacity();checkAlerts(false)}catch(_){}
+                return true;
+              }
+              return false;
+            }
+            async function syncNow(){
+              if(syncBusy)return;
+              syncBusy=true;
+              try{
+                ensureSyncMetadata();
+                const cfg=localConfig();
+                const payload={records:guests,deletedIds:readDeleted(),capacity:cfg.capacity,alertDays:cfg.alertDays,configTime:cfg.configTime};
+                const response=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json','Cache-Control':'no-cache'},cache:'no-store',body:JSON.stringify(payload)});
+                if(!response.ok)throw new Error('HTTP '+response.status);
+                const state=await response.json();
+                mergeServerState(state);
+                lastSyncAt=Date.now();
+                window.__mokebSyncStatus='connected';
+              }catch(error){
+                window.__mokebSyncStatus='offline';
+                if(Date.now()-lastSyncAt>15000)console.warn('همگام‌سازی شبکه انجام نشد:',error);
+              }finally{syncBusy=false}
+            }
+            const originalSave=save;
+            save=function(){
+              ensureSyncMetadata();
+              const stamp=Date.now();
+              guests.forEach(g=>{g.updatedAt=stamp});
+              originalSave();
+              syncNow();
+            };
+            // Sync configuration edits even when no guest record is saved.
+            document.addEventListener('change',function(e){
+              if(e.target&&(e.target.id==='capacityTotal'||e.target.id==='alertDays'))setTimeout(syncNow,50);
+            });
+            ensureSyncMetadata();
+            syncNow();
+            syncTimer=setInterval(syncNow,2500);
+            document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});
+            window.addEventListener('online',syncNow);
+          })();
+          """
+          hook += sync_hook
           if '</script>' not in html:
               raise SystemExit('HTML script terminator missing')
           html = html.replace('</script>', hook + '\n</script>', 1)
