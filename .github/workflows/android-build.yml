@@ -432,6 +432,28 @@ jobs:
           print(f'Installed current offline web app: {len(html.encode("utf-8"))} bytes')
           PY
 
+      - name: Diagnose Persian record rendering in the exact offline app
+        working-directory: work/MokebLanServer
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('app/src/main/assets/www/index.html')
+          html=p.read_text(encoding='utf-8')
+          scripts=re.findall(r'<script[^>]*>(.*?)</script>',html,re.S)
+          if not scripts: raise SystemExit('No inline application script found')
+          js='\\n'.join(scripts)
+          Path('/tmp/mokeb-persian-diagnostic.js').write_text(js,encoding='utf-8')
+          print('HTML bytes:',len(html.encode('utf-8')),'JS bytes:',len(js.encode('utf-8')))
+          terms=('normalizeIdentity','normalizePersonnel','renderList','renderAll','runReport','showTab','function save','function search','innerHTML','localeCompare','btoa','decodeURIComponent','encodeURIComponent')
+          for term in terms:
+            positions=[m.start() for m in re.finditer(re.escape(term),js)]
+            print('\\n###',term,'occurrences=',len(positions))
+            for pos in positions[:3]:
+              print(js[max(0,pos-260):min(len(js),pos+850)].replace('\\n',' ')[:1150])
+          PY
+          node --check /tmp/mokeb-persian-diagnostic.js
+          
       - name: Integrate non-invasive version 35 LAN synchronization
         working-directory: work/MokebLanServer
         run: |
