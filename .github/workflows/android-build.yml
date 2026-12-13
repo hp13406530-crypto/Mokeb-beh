@@ -119,6 +119,32 @@ jobs:
           new_server = 'class MokebServer(private val dir:File):NanoHTTPD("0.0.0.0",8765){'
           if old_server not in s: raise SystemExit('Expected NanoHTTPD server declaration not found')
           s = s.replace(old_server, new_server, 1)
+
+          # Select a private IPv4 address for the connected Wi-Fi/hotspot LAN.
+          old_ip = 'private fun localIp():String { try { val en=NetworkInterface.getNetworkInterfaces(); while(en.hasMoreElements()){val ni=en.nextElement(); val a=ni.inetAddresses;while(a.hasMoreElements()){val x=a.nextElement();if(!x.isLoopbackAddress&&x is Inet4Address)return x.hostAddress?:"192.168.1.2"}} }catch(_:Exception){};return "IP گوشی را از تنظیمات Wi-Fi بررسی کنید" }'
+          new_ip = """private fun localIp():String {
+           val candidates=mutableListOf<Triple<Int,String,String>>()
+           try {
+            val en=NetworkInterface.getNetworkInterfaces()
+            while(en.hasMoreElements()){
+             val ni=en.nextElement()
+             val n=ni.name.lowercase()
+             val interfaceRank=when { n.contains("wlan")||n.contains("wifi")||n.contains("ap")||n.contains("swlan")->0; n.contains("rndis")||n.contains("usb")->1; else->2 }
+             val a=ni.inetAddresses
+             while(a.hasMoreElements()){
+              val x=a.nextElement()
+              if(x is Inet4Address && !x.isLoopbackAddress && !x.isLinkLocalAddress && x.isSiteLocalAddress){
+               val ip=x.hostAddress ?: continue
+               val addressRank=when { ip.startsWith("192.168.")->0; ip.startsWith("10.")->1; else->2 }
+               candidates.add(Triple(interfaceRank*10+addressRank,ip,n))
+              }
+             }
+            }
+           } catch(e:Exception){ Log.e("MokebNetwork","Could not enumerate LAN addresses",e) }
+           return candidates.sortedBy{it.first}.firstOrNull()?.second ?: "IP شبکه پیدا نشد؛ Wi-Fi یا هات‌اسپات را روشن کنید"
+          }"""
+          if old_ip not in s: raise SystemExit('Expected localIp function not found; refusing unsafe patch')
+          s = s.replace(old_ip, new_ip, 1)
           kt.write_text(s, encoding='utf-8')
 
           gradle_file = root / 'app/build.gradle.kts'
