@@ -385,6 +385,26 @@ jobs:
           print(f'Installed current offline web app: {len(html.encode("utf-8"))} bytes')
           PY
 
+      - name: Inspect version 33 sync integration points
+        working-directory: work/MokebLanServer
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html=Path('app/src/main/assets/www/index.html').read_text(encoding='utf-8')
+          print('--- HTML SYNC / STORAGE FUNCTIONS ---')
+          for pat in [r'function\\s+(?:save|load|syncNow|renderList|init)\\b',r'localStorage',r'fetch\\(',r'XMLHttpRequest',r'const\\s+(?:guests|records|state)\\b',r'let\\s+(?:guests|records|state)\\b']:
+              for m in list(re.finditer(pat,html,re.I))[:8]:
+                  lo=max(0,m.start()-220); hi=min(len(html),m.start()+650)
+                  print('MATCH',pat,html[lo:hi].replace('\\n',' ')[:900])
+          print('--- KOTLIN SERVER ---')
+          kt=Path('app/src/main/java/ir/mokeb/lan/MainActivity.kt').read_text(encoding='utf-8')
+          for pat in [r'class\\s+MokebServer',r'override\\s+fun\\s+serve',r'File\\(',r'NanoHTTPD']:
+              for m in list(re.finditer(pat,kt,re.I))[:5]:
+                  print(kt[max(0,m.start()-250):min(len(kt),m.start()+1500)])
+          PY
+
       - name: Build debug APK
         working-directory: work/MokebLanServer
         run: gradle --no-daemon :app:assembleDebug
