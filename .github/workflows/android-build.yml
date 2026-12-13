@@ -432,21 +432,93 @@ jobs:
           print(f'Installed current offline web app: {len(html.encode("utf-8"))} bytes')
           PY
 
-      - name: Inspect exact run35 server and app sync points
+      - name: Add two-way synchronization to exact run35 app
         working-directory: work/MokebLanServer
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p=Path('app/src/main/java/ir/mokeb/lan/MainActivity.kt')
-          s=p.read_text(encoding='utf-8')
-          print('===== MAINACTIVITY FULL SOURCE START =====')
-          print(s)
-          print('===== MAINACTIVITY FULL SOURCE END =====')
-          h=Path('app/src/main/assets/www/index.html').read_text(encoding='utf-8')
-          for key in ['const KEY=', 'function save(', 'function renderList(', 'function renderAll(', 'function showTab(']:
-              i=h.find(key); print('HTML MARKER',key,i, h[max(0,i-300):i+1000] if i>=0 else '')
+          import re
+          p=Path('app/src/main/assets/www/index.html')
+          html=p.read_text(encoding='utf-8')
+          if 'window.__MOKEB_RUN35_SYNC__' in html:
+              raise SystemExit('Run35 sync layer already present')
+          if "const KEY='guesthouse_records_v1';" not in html or 'function save(){' not in html:
+              raise SystemExit('Exact run35 record store/save markers missing')
+          # Verify the embedded server from run35 already exposes its tested sync endpoint.
+          kt=Path('app/src/main/java/ir/mokeb/lan/MainActivity.kt').read_text(encoding='utf-8')
+          if 'path=="/api/state" || path=="/api/sync"' not in kt:
+              raise SystemExit('Run35 server /api/sync endpoint missing; refusing to alter unrelated server code')
+          sync=r"""
+          // Additive synchronization layer for the exact run35 application.
+          window.__MOKEB_RUN35_SYNC__=true;
+          const RUN35_SYNC_DELETED='mokeb_sync_deleted_ids_v1';
+          const RUN35_SYNC_CONFIG='mokeb_sync_config_time_v1';
+          let run35SyncBusy=false, run35SyncApplying=false, run35SyncTimer=null, run35SyncSnapshot=new Map(), run35SyncError=false;
+          function run35DeletedRead(){try{const a=JSON.parse(localStorage.getItem(RUN35_SYNC_DELETED)||'[]');return Array.isArray(a)?Array.from(new Set(a.map(String))):[]}catch(_){return []}}
+          function run35DeletedWrite(a){localStorage.setItem(RUN35_SYNC_DELETED,JSON.stringify(Array.from(new Set(a.map(String)))))}
+          function run35Content(g){const x={...g};delete x.updatedAt;return JSON.stringify(x)}
+          function run35Snapshot(){const m=new Map();(Array.isArray(guests)?guests:[]).forEach(g=>{if(g&&g.id)m.set(String(g.id),{content:run35Content(g),updatedAt:Number(g.updatedAt)||0})});return m}
+          function run35EnsureIds(){
+            let changed=false;
+            guests.forEach(g=>{if(!g.id){g.id='r35_'+CLIENT_ID+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9);changed=true}if(!(Number(g.updatedAt)>0)){g.updatedAt=Date.now();changed=true}});
+            if(changed)localStorage.setItem(KEY,JSON.stringify(guests));
+            if(localStorage.getItem(RUN35_SYNC_CONFIG)===null){const has=(typeof CAPACITY_KEY!=='undefined'&&localStorage.getItem(CAPACITY_KEY)!==null)||(typeof ALERT_KEY!=='undefined'&&localStorage.getItem(ALERT_KEY)!==null);localStorage.setItem(RUN35_SYNC_CONFIG,has?String(Date.now()):'0')}
+            run35SyncSnapshot=run35Snapshot();
+          }
+          function run35TrackChanges(){
+            const before=run35SyncSnapshot, now=Date.now(), ids=new Set();
+            guests.forEach((g,i)=>{if(!g.id)g.id='r35_'+CLIENT_ID+'_'+now.toString(36)+'_'+i+'_'+Math.random().toString(36).slice(2,7);const id=String(g.id);ids.add(id);const prev=before.get(id);if(!prev||prev.content!==run35Content(g))g.updatedAt=Math.max(now+i,Number(g.updatedAt)||0,prev?prev.updatedAt+1:0);else if(!(Number(g.updatedAt)>0))g.updatedAt=now+i});
+            const del=run35DeletedRead();before.forEach((_,id)=>{if(!ids.has(id))del.push(id)});run35DeletedWrite(del);
+          }
+          function run35Schedule(ms=300){if(run35SyncTimer!==null)clearTimeout(run35SyncTimer);run35SyncTimer=setTimeout(()=>{run35SyncTimer=null;run35SyncNow()},ms)}
+          function run35MarkConfig(){const old=Number(localStorage.getItem(RUN35_SYNC_CONFIG)||0);localStorage.setItem(RUN35_SYNC_CONFIG,String(Math.max(Date.now(),old+1)));run35Schedule(200)}
+          function run35Apply(state){
+            if(!state||!Array.isArray(state.records))throw Error('پاسخ سرور معتبر نیست');
+            const deleted=new Set([...run35DeletedRead(),...(Array.isArray(state.deletedIds)?state.deletedIds.map(String):[])]);
+            run35DeletedWrite([...deleted]);
+            const merged=new Map();
+            guests.forEach(g=>{const id=String(g&&g.id||'');if(id&&!deleted.has(id))merged.set(id,g)});
+            state.records.forEach(g=>{if(!g||!g.id)return;const id=String(g.id);if(deleted.has(id))return;const old=merged.get(id);if(!old||(Number(g.updatedAt)||0)>=(Number(old.updatedAt)||0))merged.set(id,g)});
+            guests=Array.from(merged.values());
+            const st=Number(state.configTime)||0, lt=Number(localStorage.getItem(RUN35_SYNC_CONFIG)||0);
+            if(st>=lt){
+              if(typeof CAPACITY_KEY!=='undefined'&&(Number(state.capacity)||0)>0)localStorage.setItem(CAPACITY_KEY,String(state.capacity));
+              if(typeof ALERT_KEY!=='undefined'&&(Number(state.alertDays)||0)>0)localStorage.setItem(ALERT_KEY,String(state.alertDays));
+              localStorage.setItem(RUN35_SYNC_CONFIG,String(st));
+            }
+            run35SyncApplying=true;
+            try{run35SaveLocal();if(typeof updateCapacity==='function')updateCapacity();if(typeof runReport==='function'){}}
+            finally{run35SyncApplying=false}
+            run35SyncSnapshot=run35Snapshot();
+          }
+          async function run35SyncNow(){
+            if(run35SyncBusy||document.hidden)return;
+            run35SyncBusy=true;
+            try{
+              const payload={records:guests,deletedIds:run35DeletedRead(),capacity:typeof totalCapacity==='function'?totalCapacity():0,alertDays:typeof getAlertDays==='function'?(getAlertDays()||0):0,configTime:Number(localStorage.getItem(RUN35_SYNC_CONFIG)||0)};
+              const response=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(payload)});
+              if(!response.ok)throw Error('HTTP '+response.status);
+              const state=await response.json();run35Apply(state);run35SyncError=false;
+            }catch(e){if(!run35SyncError&&typeof showMessage==='function')showMessage('همگام‌سازی موقتاً قطع است؛ اطلاعات روی گوشی محفوظ می‌ماند و دوباره تلاش می‌شود.',true);run35SyncError=true}
+            finally{run35SyncBusy=false}
+          }
+          const run35SaveLocal=save;
+          save=function(){if(!run35SyncApplying)run35TrackChanges();const result=run35SaveLocal.apply(this,arguments);if(!run35SyncApplying){run35SyncSnapshot=run35Snapshot();run35Schedule()}return result};
+          run35EnsureIds();
+          if(typeof CAPACITY_KEY!=='undefined'){const el=$('capacityTotal');if(el)el.addEventListener('change',run35MarkConfig)}
+          if(typeof ALERT_KEY!=='undefined'){document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#saveAlertSettings'))setTimeout(run35MarkConfig,0)})}
+          document.addEventListener('visibilitychange',()=>{if(!document.hidden)run35SyncNow()});
+          window.addEventListener('focus',run35SyncNow);window.addEventListener('online',run35SyncNow);
+          setInterval(run35SyncNow,4000);setTimeout(run35SyncNow,700);
+          """
+          if '</script>' not in html: raise SystemExit('Application script terminator missing')
+          html=html.rsplit('</script>',1)[0]+sync+'\n</script>'+html.rsplit('</script>',1)[1]
+          p.write_text(html,encoding='utf-8')
+          scripts=re.findall(r'<script[^>]*>(.*?)</script>',html,re.S)
+          Path('/tmp/run35-sync.js').write_text(scripts[-1],encoding='utf-8')
+          print('Added additive run35 sync; original HTML/UI and Kotlin server retained.')
           PY
-
+          node --check /tmp/run35-sync.js
       - name: Build debug APK
         working-directory: work/MokebLanServer
         run: gradle --no-daemon :app:assembleDebug
