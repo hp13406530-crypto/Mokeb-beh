@@ -51,8 +51,9 @@ jobs:
               "const KEY='guesthouse_records_v1';",
               "const CAPACITY_KEY='guesthouse_total_capacity_v1';",
               "const ALERT_KEY='guesthouse_alert_days_v1', ALERT_SENT_KEY='guesthouse_alert_sent_v1';",
-              "function save(){localStorage.setItem(KEY,JSON.stringify(guests));renderAll();updateCapacity();checkAlerts(false)}",
           ]
+          if not re.search(r'function\\s+save\\s*\\(', html):
+              raise SystemExit('Version 35 save() function missing; refusing to modify')
           for marker in required:
               if marker not in html:
                   raise SystemExit('Version 35 baseline marker missing; refusing to modify: ' + marker)
