@@ -309,6 +309,19 @@ jobs:
           })().catch(error=>{console.error(error);process.exit(1)});
           JS
 
+      - name: Align Java and Kotlin compiler targets
+        working-directory: work/MokebLanServer
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/build.gradle.kts')
+          s=p.read_text(encoding='utf-8')
+          marker='// Mokeb v35 sync-only build compatibility'
+          if marker not in s:
+              s += '\\n\\n' + marker + '\\ntasks.withType<JavaCompile>().configureEach {\\n    sourceCompatibility = JavaVersion.VERSION_17.toString()\\n    targetCompatibility = JavaVersion.VERSION_17.toString()\\n}\\n'
+              p.write_text(s,encoding='utf-8')
+          PY
+
       - name: Build debug APK
         working-directory: work/MokebLanServer
         run: gradle --no-daemon :app:assembleDebug
