@@ -65,6 +65,8 @@ jobs:
           // Version 35 additive LAN sync layer. Existing UI and business logic remain unchanged.
           function syncNotifyV35(message,isError){if(typeof window.showMessage==='function')window.showMessage(message,isError);else console.warn(message);}
           const SYNC_DELETED_KEY_V35='mokeb_sync_deleted_ids_v1';
+          const SYNC_CLIENT_ID_V35=localStorage.getItem('mokeb_sync_client_id_v1')||('m35_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2));
+          localStorage.setItem('mokeb_sync_client_id_v1',SYNC_CLIENT_ID_V35);
           const SYNC_CONFIG_TIME_KEY_V35='mokeb_sync_config_time_v1';
           let syncBusyV35=false, syncReadyV35=false, syncErrorShownV35=false;
           let syncTimerV35=null, syncSnapshotV35=new Map(), syncApplyingV35=false;
@@ -96,7 +98,7 @@ jobs:
             let changed=false;
             guests.forEach(g=>{
               if(!g.id){
-                g.id='m35_'+CLIENT_ID+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
+                g.id='m35_'+SYNC_CLIENT_ID_V35+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
                 changed=true;
               }
               if(!(Number(g.updatedAt)>0)){g.updatedAt=Date.now();changed=true;}
@@ -114,7 +116,7 @@ jobs:
             let offset=0;
             const currentIds=new Set();
             guests.forEach(g=>{
-              if(!g.id) g.id='m35_'+CLIENT_ID+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
+              if(!g.id) g.id='m35_'+SYNC_CLIENT_ID_V35+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
               const id=String(g.id); currentIds.add(id);
               const previous=before.get(id);
               const content=syncRecordContentV35(g);
