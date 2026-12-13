@@ -38,6 +38,39 @@ jobs:
               z.extractall('work')
           PY
 
+      - name: Diagnose shared database implementation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('work/MokebLanServer')
+          kt=root/'app/src/main/java/ir/mokeb/lan/MainActivity.kt'
+          html=root/'app/src/main/assets/www/index.html'
+          print('===== KOTLIN SERVER AND API ROUTES =====')
+          s=kt.read_text(encoding='utf-8')
+          lines=s.splitlines()
+          keys=('class MokebServer','/api/state','/api/sync','localStorage','server.start','serve(')
+          shown=set()
+          for i,line in enumerate(lines):
+              if any(k in line for k in keys):
+                  lo=max(0,i-8); hi=min(len(lines),i+35)
+                  for n in range(lo,hi):
+                      if n not in shown:
+                          print(f'KOTLIN {n+1}: {lines[n]}')
+                          shown.add(n)
+          print('===== WEB APP STORAGE AND NETWORK CALLS =====')
+          h=html.read_text(encoding='utf-8')
+          hl=h.splitlines()
+          terms=('localStorage','sessionStorage','/api/','fetch(','XMLHttpRequest','function save','function load','const KEY')
+          seen=set()
+          for i,line in enumerate(hl):
+              if any(t in line for t in terms):
+                  lo=max(0,i-3); hi=min(len(hl),i+6)
+                  for n in range(lo,hi):
+                      if n not in seen:
+                          print(f'HTML {n+1}: {hl[n][:1200]}')
+                          seen.add(n)
+          PY
+
       - name: Inspect embedded server startup
         run: |
           python3 - <<'PY'
