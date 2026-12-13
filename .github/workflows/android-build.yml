@@ -432,25 +432,208 @@ jobs:
           print(f'Installed current offline web app: {len(html.encode("utf-8"))} bytes')
           PY
 
-      - name: Inspect version 35 sync integration points
+      - name: Integrate non-invasive version 35 LAN synchronization
+        working-directory: work/MokebLanServer
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
-          html=Path('work/MokebLanServer/app/src/main/assets/www/index.html').read_text(encoding='utf-8')
-          print('HTML_BYTES',len(html.encode('utf-8')))
-          for key in ['function load','let guests','function save','CAPACITY_KEY','alertDays','alert','function renderAll','function saveGuest','function deleteGuest','function editGuest']:
-              i=html.find(key)
-              print('\\n###',key,'at',i)
-              if i>=0: print(html[max(0,i-300):min(len(html),i+1800)])
-          print('\\n### ALL LOCALSTORAGE CALLS')
-          for m in re.finditer(r'localStorage\\.(?:getItem|setItem|removeItem)\\([^)]*\\)',html):
-              print(html[max(0,m.start()-180):min(len(html),m.end()+180)])
-          kt=Path('work/MokebLanServer/app/src/main/java/ir/mokeb/lan/MainActivity.kt').read_text(encoding='utf-8')
-          print('\\n### SERVER CLASS')
-          i=kt.find('class MokebServer')
-          print(kt[i:i+3000])
+
+          html_path = Path('app/src/main/assets/www/index.html')
+          html = html_path.read_text(encoding='utf-8')
+          required = [
+              "const KEY='guesthouse_records_v1';",
+              "const CAPACITY_KEY='guesthouse_total_capacity_v1';",
+              "const ALERT_KEY='guesthouse_alert_days_v1', ALERT_SENT_KEY='guesthouse_alert_sent_v1';",
+              "function save(){localStorage.setItem(KEY,JSON.stringify(guests));renderAll();updateCapacity();checkAlerts(false)}",
+              'id="scanBarcodeBtn"',
+          ]
+          for marker in required:
+              if marker not in html:
+                  raise SystemExit('Version 35 baseline marker missing; refusing to modify: ' + marker)
+
+          sync_code = r"""
+          // Version 35 additive LAN sync layer. Existing UI and business logic remain unchanged.
+          const SYNC_DELETED_KEY_V35='mokeb_sync_deleted_ids_v1';
+          const SYNC_CONFIG_TIME_KEY_V35='mokeb_sync_config_time_v1';
+          let syncBusyV35=false, syncReadyV35=false, syncErrorShownV35=false;
+          let syncTimerV35=null, syncSnapshotV35=new Map(), syncApplyingV35=false;
+
+          function syncReadDeletedV35(){
+            try { const v=JSON.parse(localStorage.getItem(SYNC_DELETED_KEY_V35)||'[]'); return Array.isArray(v)?v.map(String):[]; }
+            catch(_){ return []; }
+          }
+          function syncWriteDeletedV35(ids){
+            localStorage.setItem(SYNC_DELETED_KEY_V35,JSON.stringify(Array.from(new Set(ids.map(String)))));
+          }
+          function syncMarkConfigV35(){
+            const old=Number(localStorage.getItem(SYNC_CONFIG_TIME_KEY_V35)||0);
+            localStorage.setItem(SYNC_CONFIG_TIME_KEY_V35,String(Math.max(Date.now(),old+1)));
+            syncScheduleV35(150);
+          }
+          function syncRecordContentV35(record){
+            const copy={...record}; delete copy.updatedAt; return JSON.stringify(copy);
+          }
+          function syncTakeSnapshotV35(){
+            const result=new Map();
+            (Array.isArray(guests)?guests:[]).forEach(g=>{
+              if(g && g.id!==undefined && g.id!==null && String(g.id)!=='')
+                result.set(String(g.id),{content:syncRecordContentV35(g),updatedAt:Number(g.updatedAt)||0});
+            });
+            return result;
+          }
+          function syncEnsureMetadataV35(){
+            let changed=false;
+            guests.forEach(g=>{
+              if(!g.id){
+                g.id='m35_'+CLIENT_ID+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
+                changed=true;
+              }
+              if(!(Number(g.updatedAt)>0)){g.updatedAt=Date.now();changed=true;}
+            });
+            if(changed) localStorage.setItem(KEY,JSON.stringify(guests));
+            if(localStorage.getItem(SYNC_CONFIG_TIME_KEY_V35)===null){
+              const hasConfig=localStorage.getItem(CAPACITY_KEY)!==null || localStorage.getItem(ALERT_KEY)!==null;
+              localStorage.setItem(SYNC_CONFIG_TIME_KEY_V35,hasConfig?String(Date.now()):'0');
+            }
+            syncSnapshotV35=syncTakeSnapshotV35();
+          }
+          function syncTrackLocalChangesV35(){
+            const before=syncSnapshotV35;
+            const now=Date.now();
+            let offset=0;
+            const currentIds=new Set();
+            guests.forEach(g=>{
+              if(!g.id) g.id='m35_'+CLIENT_ID+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
+              const id=String(g.id); currentIds.add(id);
+              const previous=before.get(id);
+              const content=syncRecordContentV35(g);
+              if(!previous || previous.content!==content){
+                g.updatedAt=Math.max(now+offset++,Number(g.updatedAt)||0,previous?previous.updatedAt+1:0);
+              } else if(!(Number(g.updatedAt)>0)){
+                g.updatedAt=now+offset++;
+              }
+            });
+            const deleted=syncReadDeletedV35();
+            before.forEach((_,id)=>{if(!currentIds.has(id)) deleted.push(id);});
+            syncWriteDeletedV35(deleted);
+          }
+          function syncScheduleV35(delay){
+            if(syncTimerV35!==null) clearTimeout(syncTimerV35);
+            syncTimerV35=setTimeout(()=>{syncTimerV35=null;syncNowV35();},delay||250);
+          }
+          function syncApplyServerStateV35(state){
+            if(!state || !Array.isArray(state.records)) throw new Error('پاسخ سرور ساختار معتبر ندارد');
+            const deleted=new Set(syncReadDeletedV35());
+            (Array.isArray(state.deletedIds)?state.deletedIds:[]).forEach(id=>deleted.add(String(id)));
+            syncWriteDeletedV35(Array.from(deleted));
+
+            const merged=new Map();
+            guests.forEach(g=>{
+              const id=String(g&&g.id||'');
+              if(id && !deleted.has(id)) merged.set(id,g);
+            });
+            state.records.forEach(g=>{
+              if(!g || g.id===undefined || g.id===null) return;
+              const id=String(g.id);
+              if(!id || deleted.has(id)) return;
+              const local=merged.get(id);
+              if(!local || (Number(g.updatedAt)||0)>=(Number(local.updatedAt)||0)) merged.set(id,g);
+            });
+            guests=Array.from(merged.values());
+
+            const serverConfigTime=Number(state.configTime)||0;
+            const localConfigTime=Number(localStorage.getItem(SYNC_CONFIG_TIME_KEY_V35)||0);
+            if(serverConfigTime>=localConfigTime){
+              const cap=Number(state.capacity)||0, days=Number(state.alertDays)||0;
+              if(cap>0) localStorage.setItem(CAPACITY_KEY,String(cap)); else localStorage.removeItem(CAPACITY_KEY);
+              if(days>0) localStorage.setItem(ALERT_KEY,String(days)); else localStorage.removeItem(ALERT_KEY);
+              localStorage.setItem(SYNC_CONFIG_TIME_KEY_V35,String(serverConfigTime));
+            }
+            syncApplyingV35=true;
+            try {
+              // Reuse the original save/render path; do not clear or replace any other localStorage keys.
+              saveLocalV35();
+              if($('alertDays')) $('alertDays').value=getAlertDays()||'';
+            } finally { syncApplyingV35=false; }
+            syncSnapshotV35=syncTakeSnapshotV35();
+          }
+          async function syncNowV35(){
+            if(syncBusyV35 || document.hidden) return;
+            syncBusyV35=true;
+            try {
+              const payload={
+                records:guests,
+                deletedIds:syncReadDeletedV35(),
+                capacity:totalCapacity(),
+                alertDays:getAlertDays()||0,
+                configTime:Number(localStorage.getItem(SYNC_CONFIG_TIME_KEY_V35)||0)
+              };
+              const response=await fetch('/api/sync',{
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                cache:'no-store',
+                body:JSON.stringify(payload)
+              });
+              if(!response.ok) throw new Error('HTTP '+response.status);
+              const state=await response.json();
+              syncApplyServerStateV35(state);
+              if(!syncReadyV35) showMessage('همگام‌سازی با سرور محلی برقرار شد.',false);
+              syncReadyV35=true; syncErrorShownV35=false;
+            } catch(error) {
+              if(!syncErrorShownV35){
+                showMessage('ارتباط همگام‌سازی برقرار نیست؛ اطلاعات روی همین گوشی محفوظ می‌ماند و اتصال دوباره بررسی می‌شود.',true);
+                syncErrorShownV35=true;
+              }
+            } finally { syncBusyV35=false; }
+          }
+
+          const saveLocalV35=save;
+          save=function(){
+            if(!syncApplyingV35) syncTrackLocalChangesV35();
+            const result=saveLocalV35.apply(this,arguments);
+            if(!syncApplyingV35){
+              syncSnapshotV35=syncTakeSnapshotV35();
+              syncScheduleV35(200);
+            }
+            return result;
+          };
+
+          syncEnsureMetadataV35();
+          $('capacityTotal')?.addEventListener('change',()=>syncMarkConfigV35());
+          $('saveAlertSettings')?.addEventListener('click',()=>setTimeout(syncMarkConfigV35,0));
+          document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNowV35();});
+          window.addEventListener('focus',()=>syncNowV35());
+          setInterval(syncNowV35,3500);
+          setTimeout(syncNowV35,500);
+          """
+
+          if 'SYNC_DELETED_KEY_V35' in html:
+              raise SystemExit('Sync layer already exists; refusing duplicate insertion')
+          if '</script>' not in html:
+              raise SystemExit('HTML script terminator missing')
+          html=html.replace('</script>',sync_code+'\\n</script>',1)
+          html_path.write_text(html,encoding='utf-8')
+
+          # The existing server already merges records and tombstones. Permit an explicit
+          # zero value when a newer client configuration clears capacity or alert settings.
+          kt=Path('app/src/main/java/ir/mokeb/lan/MainActivity.kt')
+          source=kt.read_text(encoding='utf-8')
+          old='if(incoming.optInt("capacity",0)>0)current.put("capacity",incoming.optInt("capacity"));if(incoming.optInt("alertDays",0)>0)current.put("alertDays",incoming.optInt("alertDays"));current.put("configTime",now)'
+          new='current.put("capacity",incoming.optInt("capacity",0));current.put("alertDays",incoming.optInt("alertDays",0));current.put("configTime",now)'
+          if old not in source:
+              raise SystemExit('Expected version 35 server config merge line not found; refusing Kotlin change')
+          source=source.replace(old,new,1)
+          kt.write_text(source,encoding='utf-8')
+
+          # Syntax-check the final application script without executing the UI.
+          scripts=re.findall(r'<script[^>]*>(.*?)</script>',html,re.S)
+          if not scripts: raise SystemExit('No application script found')
+          Path('/tmp/mokeb-v35-sync.js').write_text(scripts[-1],encoding='utf-8')
+          print('Version 35 sync layer installed; HTML bytes:',len(html.encode('utf-8')))
+          print('Sync routes used: POST /api/sync; server state fields: records, deletedIds, capacity, alertDays, configTime')
           PY
+          node --check /tmp/mokeb-v35-sync.js
 
       - name: Build debug APK
         working-directory: work/MokebLanServer
