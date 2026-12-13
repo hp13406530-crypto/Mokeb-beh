@@ -421,8 +421,10 @@ jobs:
                   raise SystemExit('Neither web app source contains the shared LAN sync implementation')
               html = bundled
               print('Using API-enabled web app bundled in Android project: OK')
-          if ('id="scanBarcodeBtn"' not in html and 'id="scanPersonnel"' not in html) or 'function showMessage' not in html:
-              raise SystemExit('Current web app validation failed')
+          if 'id="scanBarcodeBtn"' not in html and 'id="scanPersonnel"' not in html:
+              raise SystemExit('Current web app has no recognized barcode button')
+          if '/api/sync' not in html or 'syncNow' not in html:
+              raise SystemExit('Selected web app does not contain shared LAN synchronization')
           # LAN synchronization must work without internet access. Android browsers may
           # report navigator.onLine=false on an isolated Wi-Fi/hotspot even when the
           # local server is reachable, so never gate API sync on internet connectivity.
