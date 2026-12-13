@@ -496,7 +496,7 @@ jobs:
           export { BrowserMultiFormatReader } from '@zxing/browser';
           JS
           npm install --prefix /tmp/mokeb-zxing --no-save @zxing/browser esbuild
-          /tmp/mokeb-zxing/node_modules/.bin/esbuild /tmp/mokeb-zxing/entry.js --bundle --minify --format=iife --global-name=ZXingBrowser --outfile=app/src/main/assets/www/zxing-browser.min.js
+          /tmp/mokeb-zxing/node_modules/.bin/esbuild /tmp/mokeb-zxing/entry.js --bundle --minify --format=iife --global-name=ZXingBrowser --outfile=/tmp/mokeb-zxing/zxing-browser.min.js
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -573,6 +573,8 @@ jobs:
           })();
           </script>
           '''
+          bundle=Path('/tmp/mokeb-zxing/zxing-browser.min.js').read_text(encoding='utf-8')
+          addition=addition.replace('<script src="zxing-browser.min.js"></script>','<script>\\n'+bundle+'\\n</script>')
           h=h.replace('</body>',addition+'\n</body>',1)
           p.write_text(h,encoding='utf-8')
           scripts=re.findall(r'<script[^>]*>(.*?)</script>',h,re.S)
