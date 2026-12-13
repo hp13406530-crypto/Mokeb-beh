@@ -612,7 +612,7 @@ jobs:
               raise SystemExit('Sync layer already exists; refusing duplicate insertion')
           if '</script>' not in html:
               raise SystemExit('HTML script terminator missing')
-          html=html.replace('</script>',sync_code+'\\n</script>',1)
+          html=html.replace('</script>',sync_code+'\n</script>',1)
           html_path.write_text(html,encoding='utf-8')
 
           # The existing server already merges records and tombstones. Permit an explicit
