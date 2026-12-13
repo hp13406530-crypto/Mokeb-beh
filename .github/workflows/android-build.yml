@@ -318,7 +318,8 @@ jobs:
           s=p.read_text(encoding='utf-8')
           marker='// Mokeb v35 sync-only build compatibility'
           if marker not in s:
-              s += '\\n\\n' + marker + '\\ntasks.withType<JavaCompile>().configureEach {\\n    sourceCompatibility = JavaVersion.VERSION_17.toString()\\n    targetCompatibility = JavaVersion.VERSION_17.toString()\\n}\\n'
+              addition = [marker, 'tasks.withType<JavaCompile>().configureEach {', '    sourceCompatibility = JavaVersion.VERSION_17.toString()', '    targetCompatibility = JavaVersion.VERSION_17.toString()', '}']
+              s += chr(10) + chr(10).join(addition) + chr(10)
               p.write_text(s,encoding='utf-8')
           PY
 
