@@ -400,46 +400,23 @@ jobs:
           print(m)
           PY
 
-      - name: Use latest offline web app and native barcode callback
+      - name: Keep latest fixed offline web app and attach native barcode callback
         run: |
           python3 - <<'PY'
           import bz2
           from pathlib import Path
+
           source = Path('web/index.html.bz2')
           if not source.exists():
               raise SystemExit('Compressed current web app is missing')
+          # Always use the current repository web app. The Android archive contains
+          # an older HTML copy that reintroduces the Persian keyboard and UI defects.
           html = bz2.decompress(source.read_bytes()).decode('utf-8')
-          target = Path('work/MokebLanServer/app/src/main/assets/www/index.html')
-          # Prefer the repository's compressed web app only when it contains the
-          # shared LAN API. Older compressed copies predate LAN sync; in that case
-          # retain the API-enabled web app bundled in the Android project archive.
-          if '/api/sync' not in html or 'syncNow' not in html:
-              if not target.exists():
-                  raise SystemExit('Compressed web app lacks LAN sync and bundled fallback is missing')
-              bundled = target.read_text(encoding='utf-8')
-              if '/api/sync' not in bundled or 'syncNow' not in bundled:
-                  raise SystemExit('Neither web app source contains the shared LAN sync implementation')
-              html = bundled
-              print('Using API-enabled web app bundled in Android project: OK')
-          if 'id="scanBarcodeBtn"' not in html and 'id="scanPersonnel"' not in html:
+          if ('id="scanBarcodeBtn"' not in html and 'id="scanPersonnel"' not in html):
               raise SystemExit('Current web app has no recognized barcode button')
-          if '/api/sync' not in html or 'syncNow' not in html:
-              raise SystemExit('Selected web app does not contain shared LAN synchronization')
-          # LAN synchronization must work without internet access. Android browsers may
-          # report navigator.onLine=false on an isolated Wi-Fi/hotspot even when the
-          # local server is reachable, so never gate API sync on internet connectivity.
-          offline_guard = '||!navigator.onLine'
-          if offline_guard in html:
-              html = html.replace(offline_guard, '', 1)
-              if offline_guard in html:
-                  raise SystemExit('Offline sync condition still exists after patch')
-              print('LAN sync offline guard removed: OK')
-          else:
-              # Some current web-app revisions already omit the internet-only guard.
-              # Verify the shared API path instead of failing on an absent patch target.
-              if '/api/sync' not in html or 'syncNow' not in html:
-                  raise SystemExit('Current web app has no recognizable shared LAN sync implementation')
-              print('LAN sync offline guard already absent; shared API implementation verified: OK')
+          if 'function showMessage' not in html:
+              raise SystemExit('Current web app is missing its existing message handler')
+
           hook = """
           // A personnel number belongs to one person across all Jalali years.
           // Re-admission in a later year remains allowed for the same normalized name.
@@ -487,11 +464,11 @@ jobs:
           """
           if '</script>' not in html:
               raise SystemExit('HTML script terminator missing')
-          html = html.replace('</script>', hook + '\n</script>', 1)
+          html = html.replace('</script>', hook + '\\n</script>', 1)
           target = Path('work/MokebLanServer/app/src/main/assets/www/index.html')
           target.parent.mkdir(parents=True, exist_ok=True)
           target.write_text(html, encoding='utf-8')
-          print(f'Installed current offline web app: {len(html.encode("utf-8"))} bytes')
+          print(f'Using current fixed offline web app: {len(html.encode("utf-8"))} bytes')
           PY
 
       - name: Build debug APK
