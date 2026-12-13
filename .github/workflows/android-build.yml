@@ -58,7 +58,7 @@ jobs:
 
           sync_code = r"""
           // Version 35 additive LAN sync layer. Existing UI and business logic remain unchanged.
-          function syncNotifyV35(message,isError){if(typeof showMessage==='function')syncNotifyV35(message,isError);else console.warn(message);}
+          function syncNotifyV35(message,isError){if(typeof window.showMessage==='function')window.showMessage(message,isError);else console.warn(message);}
           const SYNC_DELETED_KEY_V35='mokeb_sync_deleted_ids_v1';
           const SYNC_CONFIG_TIME_KEY_V35='mokeb_sync_config_time_v1';
           let syncBusyV35=false, syncReadyV35=false, syncErrorShownV35=false;
