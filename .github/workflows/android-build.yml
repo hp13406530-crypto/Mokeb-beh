@@ -546,8 +546,8 @@ jobs:
             const localConfigTime=Number(localStorage.getItem(SYNC_CONFIG_TIME_KEY_V35)||0);
             if(serverConfigTime>=localConfigTime){
               const cap=Number(state.capacity)||0, days=Number(state.alertDays)||0;
-              if(cap>0) localStorage.setItem(CAPACITY_KEY,String(cap)); else localStorage.removeItem(CAPACITY_KEY);
-              if(days>0) localStorage.setItem(ALERT_KEY,String(days)); else localStorage.removeItem(ALERT_KEY);
+              if(cap>0) localStorage.setItem(CAPACITY_KEY,String(cap));
+              if(days>0) localStorage.setItem(ALERT_KEY,String(days));
               localStorage.setItem(SYNC_CONFIG_TIME_KEY_V35,String(serverConfigTime));
             }
             syncApplyingV35=true;
@@ -601,7 +601,7 @@ jobs:
 
           syncEnsureMetadataV35();
           $('capacityTotal')?.addEventListener('change',()=>syncMarkConfigV35());
-          $('saveAlertSettings')?.addEventListener('click',()=>setTimeout(syncMarkConfigV35,0));
+          $('saveAlertSettings')?.addEventListener('click',()=>{const before=localStorage.getItem(ALERT_KEY);setTimeout(()=>{if(localStorage.getItem(ALERT_KEY)!==before)syncMarkConfigV35();},0);});
           document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNowV35();});
           window.addEventListener('focus',()=>syncNowV35());
           setInterval(syncNowV35,3500);
@@ -615,16 +615,11 @@ jobs:
           html=html.replace('</script>',sync_code+'\n</script>',1)
           html_path.write_text(html,encoding='utf-8')
 
-          # The existing server already merges records and tombstones. Permit an explicit
-          # zero value when a newer client configuration clears capacity or alert settings.
+          # Keep the proven version 35 Android/Kotlin server implementation unchanged.
           kt=Path('app/src/main/java/ir/mokeb/lan/MainActivity.kt')
           source=kt.read_text(encoding='utf-8')
-          old='if(incoming.optInt("capacity",0)>0)current.put("capacity",incoming.optInt("capacity"));if(incoming.optInt("alertDays",0)>0)current.put("alertDays",incoming.optInt("alertDays"));current.put("configTime",now)'
-          new='current.put("capacity",incoming.optInt("capacity",0));current.put("alertDays",incoming.optInt("alertDays",0));current.put("configTime",now)'
-          if old not in source:
-              raise SystemExit('Expected version 35 server config merge line not found; refusing Kotlin change')
-          source=source.replace(old,new,1)
-          kt.write_text(source,encoding='utf-8')
+          if 'if(incoming.optInt("capacity",0)>0)current.put("capacity",incoming.optInt("capacity"))' not in source:
+              raise SystemExit('Version 35 server contract changed; refusing unverified patch')
 
           # Syntax-check the final application script without executing the UI.
           scripts=re.findall(r'<script[^>]*>(.*?)</script>',html,re.S)
@@ -634,6 +629,80 @@ jobs:
           print('Sync routes used: POST /api/sync; server state fields: records, deletedIds, capacity, alertDays, configTime')
           PY
           node --check /tmp/mokeb-v35-sync.js
+          node <<'JS'
+          const fs=require('fs'), vm=require('vm'), assert=require('assert');
+          const html=fs.readFileSync('app/src/main/assets/www/index.html','utf8');
+          const marker='// Version 35 additive LAN sync layer.';
+          const start=html.indexOf(marker), end=html.indexOf('</script>',start);
+          if(start<0 || end<0) throw new Error('Sync layer was not inserted into the application script');
+          const code=html.slice(start,end);
+          const store=new Map();
+          const server={records:[],deletedIds:[],capacity:0,alertDays:0,configTime:0};
+          const context={
+            KEY:'guesthouse_records_v1', CLIENT_ID:'TEST35',
+            CAPACITY_KEY:'guesthouse_total_capacity_v1', ALERT_KEY:'guesthouse_alert_days_v1',
+            guests:[{id:'local-1',name:'Local record',updatedAt:100}],
+            localStorage:{
+              getItem:k=>store.has(k)?store.get(k):null,
+              setItem:(k,v)=>store.set(k,String(v)),
+              removeItem:k=>store.delete(k)
+            },
+            document:{hidden:false,addEventListener(){}},
+            window:{addEventListener(){}},
+            setTimeout:()=>1,clearTimeout:()=>{},setInterval:()=>1,
+            showMessage:()=>{},
+            fetch:async(url,options)=>{
+              assert.equal(url,'/api/sync');
+              const incoming=JSON.parse(options.body);
+              const deleted=new Set(server.deletedIds);
+              (incoming.deletedIds||[]).forEach(id=>deleted.add(String(id)));
+              const records=new Map(server.records.map(g=>[String(g.id),g]));
+              for(const id of deleted) records.delete(id);
+              (incoming.records||[]).forEach(g=>{
+                const id=String(g.id||''); if(!id||deleted.has(id)) return;
+                const old=records.get(id);
+                if(!old || (Number(g.updatedAt)||0)>=(Number(old.updatedAt)||0)) records.set(id,g);
+              });
+              server.records=Array.from(records.values());
+              server.deletedIds=Array.from(deleted);
+              const ct=Number(incoming.configTime)||0;
+              if(ct>=server.configTime){
+                if((Number(incoming.capacity)||0)>0) server.capacity=Number(incoming.capacity);
+                if((Number(incoming.alertDays)||0)>0) server.alertDays=Number(incoming.alertDays);
+                server.configTime=ct;
+              }
+              return {ok:true,json:async()=>JSON.parse(JSON.stringify(server))};
+            }
+          };
+          vm.createContext(context);
+          context.$=vm.runInContext('(id)=>({addEventListener(){},value:""})',context);
+          context.save=vm.runInContext('()=>{localStorage.setItem(KEY,JSON.stringify(guests));}',context);
+          context.totalCapacity=vm.runInContext('()=>Number(localStorage.getItem(CAPACITY_KEY)||0)',context);
+          context.getAlertDays=vm.runInContext('()=>Number(localStorage.getItem(ALERT_KEY)||0)||null',context);
+          vm.runInContext(code,context);
+          (async()=>{
+            await vm.runInContext('syncNowV35()',context);
+            assert.equal(server.records.length,1,'local record upload');
+            server.records.push({id:'remote-1',name:'Remote record',updatedAt:200});
+            await vm.runInContext('syncNowV35()',context);
+            assert.equal(vm.runInContext('guests.some(g=>g.id==="remote-1")',context),true,'remote record download');
+            vm.runInContext('guests=guests.filter(g=>g.id!=="local-1"); save();',context);
+            await vm.runInContext('syncNowV35()',context);
+            assert.equal(server.records.some(g=>g.id==='local-1'),false,'deleted record removed centrally');
+            assert.ok(server.deletedIds.includes('local-1'),'delete tombstone sent');
+            store.set('guesthouse_total_capacity_v1','18');
+            store.set('guesthouse_alert_days_v1','4');
+            await vm.runInContext('syncMarkConfigV35(); syncNowV35()',context);
+            assert.equal(server.capacity,18,'capacity upload');
+            assert.equal(server.alertDays,4,'alert setting upload');
+            server.configTime=Number(store.get('mokeb_sync_config_time_v1'))+50;
+            server.capacity=22; server.alertDays=6;
+            await vm.runInContext('syncNowV35()',context);
+            assert.equal(store.get('guesthouse_total_capacity_v1'),'22','capacity download');
+            assert.equal(store.get('guesthouse_alert_days_v1'),'6','alert setting download');
+            console.log('PASS: upload, download, tombstone deletion, and shared settings');
+          })().catch(error=>{console.error(error);process.exit(1)});
+          JS
 
       - name: Build debug APK
         working-directory: work/MokebLanServer
