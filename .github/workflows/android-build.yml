@@ -2,7 +2,7 @@ name: Build Mokeb Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, run35-sync-only]
   workflow_dispatch:
 
 permissions:
@@ -430,6 +430,21 @@ jobs:
           target.parent.mkdir(parents=True, exist_ok=True)
           target.write_text(html, encoding='utf-8')
           print(f'Installed current offline web app: {len(html.encode("utf-8"))} bytes')
+          PY
+
+      - name: Inspect exact run35 server and app sync points
+        working-directory: work/MokebLanServer
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/ir/mokeb/lan/MainActivity.kt')
+          s=p.read_text(encoding='utf-8')
+          print('===== MAINACTIVITY FULL SOURCE START =====')
+          print(s)
+          print('===== MAINACTIVITY FULL SOURCE END =====')
+          h=Path('app/src/main/assets/www/index.html').read_text(encoding='utf-8')
+          for key in ['const KEY=', 'function save(', 'function renderList(', 'function renderAll(', 'function showTab(']:
+              i=h.find(key); print('HTML MARKER',key,i, h[max(0,i-300):i+1000] if i>=0 else '')
           PY
 
       - name: Build debug APK
