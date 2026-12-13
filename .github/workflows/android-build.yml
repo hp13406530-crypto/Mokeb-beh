@@ -319,7 +319,7 @@ jobs:
           if 'compileOptions {' not in s:
               if 'android {' not in s:
                   raise SystemExit('Android Gradle block not found')
-              s=s.replace('android {', 'android {' + chr(10) + '    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }', 1)
+              s=s.replace('android {', 'android {' + chr(10) + '    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 };', 1)
               p.write_text(s,encoding='utf-8')
           PY
 
