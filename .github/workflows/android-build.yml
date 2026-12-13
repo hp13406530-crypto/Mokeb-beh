@@ -474,6 +474,9 @@ jobs:
           function run35MarkConfig(){const old=Number(localStorage.getItem(RUN35_SYNC_CONFIG)||0);localStorage.setItem(RUN35_SYNC_CONFIG,String(Math.max(Date.now(),old+1)));run35Schedule(200)}
           function run35Apply(state){
             if(!state||!Array.isArray(state.records))throw Error('پاسخ سرور معتبر نیست');
+            // Never replace the live data model while the user is entering or editing a field.
+            const active=document.activeElement;
+            if(active && (active.matches('input,textarea,select') || (active.closest && active.closest('#guestForm')))) return false;
             const deleted=new Set([...run35DeletedRead(),...(Array.isArray(state.deletedIds)?state.deletedIds.map(String):[])]);
             run35DeletedWrite([...deleted]);
             const merged=new Map();
@@ -490,6 +493,7 @@ jobs:
             try{run35SaveLocal();if(typeof updateCapacity==='function')updateCapacity();if(typeof runReport==='function'){}}
             finally{run35SyncApplying=false}
             run35SyncSnapshot=run35Snapshot();
+            return true;
           }
           async function run35SyncNow(){
             if(run35SyncBusy||document.hidden)return;
@@ -508,6 +512,7 @@ jobs:
           if(typeof CAPACITY_KEY!=='undefined'){const el=$('capacityTotal');if(el)el.addEventListener('change',run35MarkConfig)}
           if(typeof ALERT_KEY!=='undefined'){document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#saveAlertSettings'))setTimeout(run35MarkConfig,0)})}
           document.addEventListener('visibilitychange',()=>{if(!document.hidden)run35SyncNow()});
+          document.addEventListener('focusout',()=>run35Schedule(500));
           window.addEventListener('focus',run35SyncNow);window.addEventListener('online',run35SyncNow);
           setInterval(run35SyncNow,4000);setTimeout(run35SyncNow,700);
           """
