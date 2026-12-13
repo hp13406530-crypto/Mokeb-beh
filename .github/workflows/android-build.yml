@@ -391,18 +391,15 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           html=Path('app/src/main/assets/www/index.html').read_text(encoding='utf-8')
-          print('--- HTML SYNC / STORAGE FUNCTIONS ---')
-          for pat in [r'function\\s+(?:save|load|syncNow|renderList|init)\\b',r'localStorage',r'fetch\\(',r'XMLHttpRequest',r'const\\s+(?:guests|records|state)\\b',r'let\\s+(?:guests|records|state)\\b']:
-              for m in list(re.finditer(pat,html,re.I))[:8]:
-                  lo=max(0,m.start()-220); hi=min(len(html),m.start()+650)
-                  print('MATCH',pat,html[lo:hi].replace('\\n',' ')[:900])
+          print('--- HTML ---')
+          for key in ["const KEY=", "const CAPACITY_KEY=", "const ALERT_KEY=", "function load()", "function save()", "let guests", "const guests", "function renderAll()"]:
+              pos=html.find(key)
+              if pos>=0: print('###',key,html[max(0,pos-250):pos+1100])
           print('--- KOTLIN SERVER ---')
-          kt=Path('app/src/main/java/ir/mokeb/lan/MainActivity.kt').read_text(encoding='utf-8')
-          for pat in [r'class\\s+MokebServer',r'override\\s+fun\\s+serve',r'File\\(',r'NanoHTTPD']:
-              for m in list(re.finditer(pat,kt,re.I))[:5]:
-                  print(kt[max(0,m.start()-250):min(len(kt),m.start()+1500)])
+          lines=Path('app/src/main/java/ir/mokeb/lan/MainActivity.kt').read_text(encoding='utf-8').splitlines()
+          for n,line in enumerate(lines,1):
+              if n>=28: print(f'{n}: {line[:3500]}')
           PY
 
       - name: Build debug APK
