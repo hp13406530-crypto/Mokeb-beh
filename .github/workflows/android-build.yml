@@ -439,14 +439,17 @@ jobs:
           import re
           html=Path('work/MokebLanServer/app/src/main/assets/www/index.html').read_text(encoding='utf-8')
           print('HTML_BYTES',len(html.encode('utf-8')))
-          for key in ['localStorage','function load','function save','const KEY','guesthouse_records_v1','deletedIds','capacity','alertDays','function renderAll','function saveGuest','function deleteGuest']:
+          for key in ['function load','let guests','function save','CAPACITY_KEY','alertDays','alert','function renderAll','function saveGuest','function deleteGuest','function editGuest']:
               i=html.find(key)
               print('\\n###',key,'at',i)
-              if i>=0: print(html[max(0,i-500):min(len(html),i+1400)])
+              if i>=0: print(html[max(0,i-300):min(len(html),i+1800)])
+          print('\\n### ALL LOCALSTORAGE CALLS')
+          for m in re.finditer(r'localStorage\\.(?:getItem|setItem|removeItem)\\([^)]*\\)',html):
+              print(html[max(0,m.start()-180):min(len(html),m.end()+180)])
           kt=Path('work/MokebLanServer/app/src/main/java/ir/mokeb/lan/MainActivity.kt').read_text(encoding='utf-8')
           print('\\n### SERVER CLASS')
           i=kt.find('class MokebServer')
-          print(kt[i:i+6500])
+          print(kt[i:i+3000])
           PY
 
       - name: Build debug APK
