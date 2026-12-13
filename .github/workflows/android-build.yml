@@ -2,7 +2,7 @@ name: Build Mokeb Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, sync-v35]
   workflow_dispatch:
 
 permissions:
