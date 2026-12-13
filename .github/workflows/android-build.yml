@@ -409,6 +409,18 @@ jobs:
           if not source.exists():
               raise SystemExit('Compressed current web app is missing')
           html = bz2.decompress(source.read_bytes()).decode('utf-8')
+          target = Path('work/MokebLanServer/app/src/main/assets/www/index.html')
+          # Prefer the repository's compressed web app only when it contains the
+          # shared LAN API. Older compressed copies predate LAN sync; in that case
+          # retain the API-enabled web app bundled in the Android project archive.
+          if '/api/sync' not in html or 'syncNow' not in html:
+              if not target.exists():
+                  raise SystemExit('Compressed web app lacks LAN sync and bundled fallback is missing')
+              bundled = target.read_text(encoding='utf-8')
+              if '/api/sync' not in bundled or 'syncNow' not in bundled:
+                  raise SystemExit('Neither web app source contains the shared LAN sync implementation')
+              html = bundled
+              print('Using API-enabled web app bundled in Android project: OK')
           if 'id="scanBarcodeBtn"' not in html or 'function showMessage' not in html:
               raise SystemExit('Current web app validation failed')
           # LAN synchronization must work without internet access. Android browsers may
