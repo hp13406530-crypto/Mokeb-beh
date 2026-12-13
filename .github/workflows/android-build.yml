@@ -432,6 +432,23 @@ jobs:
           print(f'Installed current offline web app: {len(html.encode("utf-8"))} bytes')
           PY
 
+      - name: Inspect version 35 sync integration points
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html=Path('work/MokebLanServer/app/src/main/assets/www/index.html').read_text(encoding='utf-8')
+          print('HTML_BYTES',len(html.encode('utf-8')))
+          for key in ['localStorage','function load','function save','const KEY','guesthouse_records_v1','deletedIds','capacity','alertDays','function renderAll','function saveGuest','function deleteGuest']:
+              i=html.find(key)
+              print('\\n###',key,'at',i)
+              if i>=0: print(html[max(0,i-500):min(len(html),i+1400)])
+          kt=Path('work/MokebLanServer/app/src/main/java/ir/mokeb/lan/MainActivity.kt').read_text(encoding='utf-8')
+          print('\\n### SERVER CLASS')
+          i=kt.find('class MokebServer')
+          print(kt[i:i+6500])
+          PY
+
       - name: Build debug APK
         working-directory: work/MokebLanServer
         run: gradle --no-daemon :app:assembleDebug
