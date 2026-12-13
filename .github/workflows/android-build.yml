@@ -54,7 +54,7 @@ jobs:
           if old not in s: raise SystemExit('UTF-8 write patch anchor missing')
           s=s.replace(old,new,1)
           old='private fun json(o:JSONObject):Response {val r=newFixedLengthResponse(Response.Status.OK,\"application/json; charset=utf-8\",o.toString());r.addHeader(\"Access-Control-Allow-Origin\",\"*\");r.addHeader(\"Cache-Control\",\"no-store\");return r}'
-          new='''private fun asciiJson(value:String):String { val out=StringBuilder(value.length); for(ch in value){ if(ch.code in 0x20..0x7e) out.append(ch) else out.append(\"\\\\\\u\").append(ch.code.toString(16).padStart(4,'0')) }; return out.toString() }
+          new='''private fun asciiJson(value:String):String { val out=StringBuilder(value.length); for(ch in value){ if(ch.code in 0x20..0x7e) out.append(ch) else out.append(\"\\\\u\").append(ch.code.toString(16).padStart(4,'0')) }; return out.toString() }
           private fun json(o:JSONObject):Response {val r=newFixedLengthResponse(Response.Status.OK,\"application/json; charset=utf-8\",asciiJson(o.toString()));r.addHeader(\"Access-Control-Allow-Origin\",\"*\");r.addHeader(\"Cache-Control\",\"no-store\");return r}'''
           if old not in s: raise SystemExit('JSON response patch anchor missing')
           s=s.replace(old,new,1)
