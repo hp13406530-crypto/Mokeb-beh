@@ -2,7 +2,7 @@ name: Build Mokeb Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, run35-sync-only, run35-sync-safe]
   workflow_dispatch:
 
 permissions:
@@ -432,6 +432,50 @@ jobs:
           print(f'Installed current offline web app: {len(html.encode("utf-8"))} bytes')
           PY
 
+      - name: Add isolated two-way synchronization to exact run35 app
+        working-directory: work/MokebLanServer
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('app/src/main/assets/www/index.html')
+          h=p.read_text(encoding='utf-8')
+          if 'window.__MOKEB_RUN35_SYNC__' in h: raise SystemExit('sync already present')
+          if "const KEY='guesthouse_records_v1';" not in h or 'function save(){' not in h: raise SystemExit('run35 markers missing')
+          kt=Path('app/src/main/java/ir/mokeb/lan/MainActivity.kt').read_text(encoding='utf-8')
+          if 'path=="/api/state" || path=="/api/sync"' not in kt: raise SystemExit('server sync endpoint missing')
+          sync=r"""
+          // Isolated sync: no save() override, no input rewriting, and no render while editing.
+          window.__MOKEB_RUN35_SYNC__=true;
+          const RUN35_SYNC_DELETED='mokeb_sync_deleted_ids_v1',RUN35_SYNC_CONFIG='mokeb_sync_config_time_v1';
+          let run35SyncBusy=false,run35SyncApplying=false,run35SyncTimer=null,run35SyncSnapshot=new Map(),run35Editing=false,run35SyncError=false;
+          function run35DeletedRead(){try{const a=JSON.parse(localStorage.getItem(RUN35_SYNC_DELETED)||'[]');return Array.isArray(a)?Array.from(new Set(a.map(String))):[]}catch(_){return []}}
+          function run35DeletedWrite(a){localStorage.setItem(RUN35_SYNC_DELETED,JSON.stringify(Array.from(new Set(a.map(String)))))}
+          function run35Content(g){const x={...g};delete x.updatedAt;return JSON.stringify(x)}
+          function run35Snapshot(){const m=new Map();(Array.isArray(guests)?guests:[]).forEach(g=>{if(g&&g.id)m.set(String(g.id),run35Content(g))});return m}
+          function run35Changed(a,b){if(a.size!==b.size)return true;for(const [id,v] of a)if(b.get(id)!==v)return true;return false}
+          function run35EnsureIds(){let changed=false;guests.forEach(g=>{if(!g.id){g.id='r35_'+CLIENT_ID+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9);changed=true}if(!(Number(g.updatedAt)>0)){g.updatedAt=Date.now();changed=true}});if(changed)localStorage.setItem(KEY,JSON.stringify(guests));if(localStorage.getItem(RUN35_SYNC_CONFIG)===null){const has=(typeof CAPACITY_KEY!=='undefined'&&localStorage.getItem(CAPACITY_KEY)!==null)||(typeof ALERT_KEY!=='undefined'&&localStorage.getItem(ALERT_KEY)!==null);localStorage.setItem(RUN35_SYNC_CONFIG,has?String(Date.now()):'0')}run35SyncSnapshot=run35Snapshot()}
+          function run35Track(){const old=run35SyncSnapshot,now=Date.now(),ids=new Set();guests.forEach((g,i)=>{if(!g.id)g.id='r35_'+CLIENT_ID+'_'+now.toString(36)+'_'+i+'_'+Math.random().toString(36).slice(2,7);const id=String(g.id);ids.add(id);if(old.has(id)&&old.get(id)!==run35Content(g))g.updatedAt=Math.max(now+i,Number(g.updatedAt)||0);else if(!old.has(id))g.updatedAt=Math.max(now+i,Number(g.updatedAt)||0)});const d=run35DeletedRead();old.forEach((_,id)=>{if(!ids.has(id))d.push(id)});run35DeletedWrite(d)}
+          function run35Schedule(ms=300){if(run35SyncTimer!==null)clearTimeout(run35SyncTimer);run35SyncTimer=setTimeout(()=>{run35SyncTimer=null;run35SyncNow()},ms)}
+          function run35MarkConfig(){const old=Number(localStorage.getItem(RUN35_SYNC_CONFIG)||0);localStorage.setItem(RUN35_SYNC_CONFIG,String(Math.max(Date.now(),old+1)));run35Schedule(200)}
+          function run35Apply(s){if(!s||!Array.isArray(s.records))throw Error('پاسخ سرور معتبر نیست');const a=document.activeElement;if(run35Editing||(a&&(a.matches('input,textarea,select')||(a.closest&&a.closest('#guestForm')))))return false;const del=new Set([...run35DeletedRead(),...(Array.isArray(s.deletedIds)?s.deletedIds.map(String):[])]);run35DeletedWrite([...del]);const m=new Map();guests.forEach(g=>{const id=String(g&&g.id||'');if(id&&!del.has(id))m.set(id,g)});s.records.forEach(g=>{if(!g||!g.id)return;const id=String(g.id);if(del.has(id))return;const old=m.get(id);if(!old||(Number(g.updatedAt)||0)>=(Number(old.updatedAt)||0))m.set(id,g)});guests=Array.from(m.values());const st=Number(s.configTime)||0,lt=Number(localStorage.getItem(RUN35_SYNC_CONFIG)||0);if(st>=lt){if(typeof CAPACITY_KEY!=='undefined'&&(Number(s.capacity)||0)>0)localStorage.setItem(CAPACITY_KEY,String(s.capacity));if(typeof ALERT_KEY!=='undefined'&&(Number(s.alertDays)||0)>0)localStorage.setItem(ALERT_KEY,String(s.alertDays));localStorage.setItem(RUN35_SYNC_CONFIG,String(st))}run35SyncApplying=true;try{localStorage.setItem(KEY,JSON.stringify(guests));if(typeof renderAll==='function')renderAll();if(typeof updateCapacity==='function')updateCapacity()}finally{run35SyncApplying=false}run35SyncSnapshot=run35Snapshot();return true}
+          async function run35SyncNow(){if(run35SyncBusy||document.hidden)return;run35SyncBusy=true;try{const payload={records:guests,deletedIds:run35DeletedRead(),capacity:typeof totalCapacity==='function'?totalCapacity():0,alertDays:typeof getAlertDays==='function'?(getAlertDays()||0):0,configTime:Number(localStorage.getItem(RUN35_SYNC_CONFIG)||0)};const r=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(payload)});if(!r.ok)throw Error('HTTP '+r.status);run35Apply(await r.json());run35SyncError=false}catch(e){if(!run35SyncError&&typeof showMessage==='function')showMessage('همگام‌سازی موقتاً قطع است؛ اطلاعات روی گوشی محفوظ می‌ماند و دوباره تلاش می‌شود.',true);run35SyncError=true}finally{run35SyncBusy=false}}
+          run35EnsureIds();
+          document.addEventListener('focusin',()=>{run35Editing=true});
+          document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;run35Editing=!!(a&&(a.matches('input,textarea,select')||(a.closest&&a.closest('#guestForm'))));if(!run35Editing)run35Schedule(500)},1800));
+          setInterval(()=>{if(run35SyncApplying)return;const old=run35SyncSnapshot;run35Track();const now=run35Snapshot();if(run35Changed(old,now)){localStorage.setItem(KEY,JSON.stringify(guests));run35SyncSnapshot=now;run35Schedule(300)}},1000);
+          if(typeof CAPACITY_KEY!=='undefined'){const el=$('capacityTotal');if(el)el.addEventListener('change',run35MarkConfig)}
+          if(typeof ALERT_KEY!=='undefined')document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#saveAlertSettings'))setTimeout(run35MarkConfig,0)});
+          document.addEventListener('visibilitychange',()=>{if(!document.hidden)run35SyncNow()});window.addEventListener('focus',run35SyncNow);window.addEventListener('online',run35SyncNow);
+          setInterval(run35SyncNow,4000);setTimeout(run35SyncNow,700);
+          """
+          if '</script>' not in h: raise SystemExit('script end missing')
+          h=h.rsplit('</script>',1)[0]+sync+'\n</script>'+h.rsplit('</script>',1)[1]
+          p.write_text(h,encoding='utf-8')
+          scripts=re.findall(r'<script[^>]*>(.*?)</script>',h,re.S)
+          Path('/tmp/run35-sync.js').write_text(scripts[-1],encoding='utf-8')
+          PY
+          node --check /tmp/run35-sync.js
       - name: Build debug APK
         working-directory: work/MokebLanServer
         run: gradle --no-daemon :app:assembleDebug
