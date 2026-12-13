@@ -47,6 +47,11 @@ jobs:
 
           html_path = Path('app/src/main/assets/www/index.html')
           html = html_path.read_text(encoding='utf-8')
+          # Replace the baseline's legacy sync poller with a bridge to the new v35 sync layer.
+          legacy = r"const DELETED_KEY='guesthouse_deleted_ids_v1';.*?window.addEventListener\('online',syncNow\);"
+          bridge = "const DELETED_KEY='guesthouse_deleted_ids_v1'; function deletedIds(){try{return JSON.parse(localStorage.getItem(DELETED_KEY)||'[]')}catch{return []}} function queueSync(){if(location.pathname.startsWith('/'))syncScheduleV35(250)} async function syncNow(){return syncNowV35()}"
+          html, legacy_count = re.subn(legacy, bridge, html, count=1, flags=re.S)
+          if legacy_count != 1: raise SystemExit('Could not isolate legacy sync block; refusing to build with two sync engines')
           required = [
               "const KEY='guesthouse_records_v1';",
               "const CAPACITY_KEY='guesthouse_total_capacity_v1';",
@@ -65,7 +70,7 @@ jobs:
           let syncTimerV35=null, syncSnapshotV35=new Map(), syncApplyingV35=false;
 
           function syncReadDeletedV35(){
-            try { const v=JSON.parse(localStorage.getItem(SYNC_DELETED_KEY_V35)||'[]'); return Array.isArray(v)?v.map(String):[]; }
+            try { const v=JSON.parse(localStorage.getItem(SYNC_DELETED_KEY_V35)||'[]'); const legacy=JSON.parse(localStorage.getItem('guesthouse_deleted_ids_v1')||'[]'); return Array.from(new Set([...(Array.isArray(v)?v:[]),...(Array.isArray(legacy)?legacy:[])].map(String))); }
             catch(_){ return []; }
           }
           function syncWriteDeletedV35(ids){
@@ -209,6 +214,7 @@ jobs:
           $('saveAlertSettings')?.addEventListener('click',()=>{const before=localStorage.getItem(ALERT_KEY);setTimeout(()=>{if(localStorage.getItem(ALERT_KEY)!==before)syncMarkConfigV35();},0);});
           document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNowV35();});
           window.addEventListener('focus',()=>syncNowV35());
+          window.addEventListener('online',()=>syncNowV35());
           setInterval(syncNowV35,3500);
           setTimeout(syncNowV35,500);
           """
