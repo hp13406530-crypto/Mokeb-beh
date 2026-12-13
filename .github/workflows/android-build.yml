@@ -316,10 +316,10 @@ jobs:
           from pathlib import Path
           p=Path('app/build.gradle.kts')
           s=p.read_text(encoding='utf-8')
-          marker='// Mokeb v35 sync-only build compatibility'
-          if marker not in s:
-              addition = [marker, 'tasks.withType<JavaCompile>().configureEach {', '    sourceCompatibility = JavaVersion.VERSION_17.toString()', '    targetCompatibility = JavaVersion.VERSION_17.toString()', '}']
-              s += chr(10) + chr(10).join(addition) + chr(10)
+          if 'compileOptions {' not in s:
+              if 'android {' not in s:
+                  raise SystemExit('Android Gradle block not found')
+              s=s.replace('android {', 'android {\\n    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }', 1)
               p.write_text(s,encoding='utf-8')
           PY
 
