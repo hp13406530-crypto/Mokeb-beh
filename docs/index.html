@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#145c4b">
+<title>مدیریت اسکان زائرین موکب شهدای بهبهان</title>
+<style>
+:root{--green:#145c4b;--green2:#1c8067;--bg:#f3f6f5;--ink:#18332c;--muted:#6d7e78;--line:#dce6e2;--red:#b83232}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,"Segoe UI",sans-serif;font-size:14px}
+header{background:linear-gradient(120deg,#104638,#1d8068);color:white;padding:22px 16px 18px;box-shadow:0 3px 14px #0002}
+header h1{font-size:21px;margin:0 0 6px}header p{margin:0;color:#d8eee7;font-size:12px}
+main{max-width:900px;margin:auto;padding:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:0 0 14px}
+.stat,.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:13px;box-shadow:0 2px 8px #18332c08}
+.stat b{display:block;font-size:22px;color:var(--green);margin-bottom:4px}.stat span{font-size:11px;color:var(--muted)}
+.tabs{display:flex;gap:7px;overflow:auto;margin:0 0 12px}
+.tab{border:1px solid var(--line);background:white;color:var(--green);border-radius:10px;padding:10px 13px;white-space:nowrap;font-weight:bold}
+.tab.active{background:var(--green);color:white;border-color:var(--green)}
+h2{font-size:16px;margin:0 0 14px}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 6px}
+input,button,select{font:inherit}
+input,select{width:100%;border:1px solid #cbd9d3;border-radius:9px;padding:11px;background:#fff;color:var(--ink);outline-color:var(--green2)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button{border:0;border-radius:9px;padding:10px 14px;background:var(--green);color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#e7f0ec;color:var(--green)}button.danger{background:#fff0f0;color:var(--red)}
+button.small{padding:7px 10px;font-size:12px}
+.hidden{display:none!important}
+.note{font-size:11px;color:var(--muted);line-height:1.8}
+.list{display:grid;gap:9px;margin-top:12px}
+.person{border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px}
+.person-top{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.person strong{font-size:14px}.tag{background:#e8f3ee;color:var(--green);border-radius:20px;padding:5px 8px;font-size:11px;white-space:nowrap}
+.meta{color:var(--muted);font-size:12px;line-height:1.9;margin-top:7px}
+.person-actions{display:flex;gap:6px;margin-top:9px}
+.report-result{background:#eff6f2;border-radius:10px;padding:12px;margin-top:12px;line-height:2}.operation-message{border:1px solid #b9ddc9;background:#eaf7ef;color:#145c4b;border-radius:10px;padding:12px;margin:10px 0;line-height:1.8}.operation-message.error{border-color:#e7bcbc;background:#fff0f0;color:#9f2525}
+.empty{text-align:center;color:var(--muted);padding:24px 8px}
+hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+@media(max-width:520px){header{padding:18px 14px}header h1{font-size:18px;line-height:1.7}main{padding:10px}.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stat{padding:10px 6px}.stat b{font-size:18px}.stat span{font-size:10px}.grid{grid-template-columns:1fr 1fr;gap:8px}.tabs{padding-bottom:4px;scrollbar-width:thin}.tab{padding:11px 12px;font-size:12px;flex:0 0 auto}input,select{min-height:44px}.date-trigger{min-height:44px}.actions button{flex:1 1 auto;min-height:44px}.panel{padding:11px}}@media(max-width:360px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr 1fr}.stat b{font-size:16px}}
+@media(max-width:520px){.scan-row{display:flex;gap:6px}.scan-row input{min-width:0;flex:1}.scan-btn{flex:0 0 auto;padding:9px 10px;min-height:44px}.scanner-card{width:calc(100vw - 24px);padding:14px}}
+.scan-row{display:flex;gap:6px;align-items:stretch}.scan-row input{min-width:0;flex:1}.scan-btn{white-space:nowrap;background:#e7f0ec;color:var(--green);border:1px solid #cbd9d3}.scanner-panel{position:fixed;inset:0;z-index:1000;background:#071b16d9;display:flex;align-items:center;justify-content:center;padding:12px}.scanner-card{width:min(520px,100%);background:#fff;border-radius:16px;padding:16px;box-shadow:0 10px 40px #0005}.scanner-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.scanner-card video{display:block;width:100%;max-height:58vh;min-height:220px;object-fit:cover;background:#111;border-radius:12px}.scanner-card .note{margin-bottom:0}
+@media print{header,.tabs,.no-print,.actions,.person-actions{display:none!important}body{background:white}.panel,.person{box-shadow:none;break-inside:avoid}main{max-width:none;padding:0}}
+
+.date-wrap{position:relative;display:flex;align-items:stretch;gap:5px}.date-wrap input{flex:1;min-width:0}.date-trigger{width:44px;flex:0 0 44px;padding:8px;font-size:21px;background:#e7f0ec;color:var(--green);border:1px solid #cbd9d3}.calendar{position:absolute;z-index:50;top:calc(100% + 6px);right:0;width:min(320px,90vw);background:#fff;border:1px solid var(--line);border-radius:13px;padding:11px;box-shadow:0 8px 28px #0002}.cal-head{display:grid;grid-template-columns:38px 1fr 1fr 38px;gap:5px;align-items:center;margin-bottom:9px}.cal-head select{padding:8px 4px;font-size:13px}.cal-nav{padding:8px 0;background:#e7f0ec;color:var(--green)}.cal-week,.cal-days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}.cal-week span{font-size:11px;color:var(--muted);padding:6px 0}.cal-day{padding:8px 0;background:#f4f7f5;color:var(--ink);font-weight:normal;border-radius:7px}.cal-day:hover,.cal-day.selected{background:var(--green);color:white}.cal-day.today{outline:1px solid var(--green2)}.cal-empty{min-height:34px}
+</style>
+
+<meta name="theme-color" content="#176b55">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/icon.svg">
+
+</head>
+<body>
+<header><h1>مدیریت اسکان زائرین موکب شهدای بهبهان</h1><p>ثبت پذیرش، کنترل ظرفیت، پیگیری اقامت و گزارش‌گیری</p></header>
+<main>
+<section class="stats">
+ <div class="stat"><b id="totalCount">۰</b><span>کل ثبت‌ها</span></div>
+ <div class="stat"><b id="presentCount">۰</b><span>اقامت در حال انجام</span></div>
+ <div class="stat"><b id="personDays">۰</b><span>مجموع روزهای اقامت</span></div>
+</section>
+<div id="globalAlert" class="report-result hidden" role="status" aria-live="polite"></div>
+<div id="operationMessage" class="operation-message hidden" role="status" aria-live="polite"></div>
+<nav class="tabs no-print">
+ <button class="tab active" data-tab="form">ثبت مسافر</button>
+ <button class="tab" data-tab="list">فهرست مسافران</button>
+ <button class="tab" data-tab="reports">گزارش‌گیری</button>
+ <button class="tab" data-tab="backup">پشتیبان‌گیری</button>
+</nav>
+
+<section id="form" class="panel">
+ <h2 id="formTitle">ثبت مسافر جدید</h2>
+ <form id="guestForm">
+  <input type="hidden" id="editId">
+  <div class="panel" style="margin-bottom:12px;background:#f7fbf9">
+   <div class="grid"><div><label for="capacityTotal">ظرفیت کل مکان (نفر)</label><input id="capacityTotal" type="number" min="1" step="1" inputmode="numeric" placeholder="تعداد کل ظرفیت"></div><div><label>ظرفیت باقیمانده</label><div id="capacityRemaining" style="padding:11px;border:1px solid #cbd9d3;border-radius:9px;background:#fff;font-weight:bold">ظرفیت را تعیین کنید</div></div></div>
+   <div id="capacityStatus" class="note" aria-live="polite"></div>
+  </div>
+  <div class="grid">
+   <div><label for="fullName">نام و نام خانوادگی *</label><input id="fullName" required maxlength="100" placeholder="نام کامل مسافر"></div>
+   <div><label for="personnel">شماره پرسنلی *</label><div class="scan-row"><input id="personnel" required maxlength="40" placeholder="شماره پرسنلی"><button type="button" id="scanBarcodeBtn" class="secondary scan-btn" aria-label="اسکن بارکد شماره پرسنلی">▦ اسکن</button></div></div>
+   <div><label for="phone">شماره تماس</label><input id="phone" inputmode="tel" maxlength="25" placeholder="شماره تماس"></div>
+   <div><label for="admissionNo">شماره پذیرش (خودکار)</label><input id="admissionNo" readonly placeholder="پس از ذخیره، خودکار صادر می‌شود"></div>
+   <div><label for="arrival">تاریخ ورود (شمسی) *</label><div class="date-wrap"><input id="arrival" class="date-input" required readonly placeholder="انتخاب تاریخ شمسی"><button type="button" class="date-trigger" data-date="arrival" aria-label="انتخاب تاریخ ورود">▦</button><div class="calendar hidden" id="cal-arrival"></div></div></div>
+   <div><label for="departure">تاریخ خروج (شمسی) *</label><div class="date-wrap"><input id="departure" class="date-input" required readonly placeholder="انتخاب تاریخ شمسی"><button type="button" class="date-trigger" data-date="departure" aria-label="انتخاب تاریخ خروج">▦</button><div class="calendar hidden" id="cal-departure"></div></div></div>
+   <div><label for="stayDaysInput">تعداد روز اقامت</label><input id="stayDaysInput" type="number" min="1" step="1" inputmode="numeric" placeholder="مثلاً ۳ روز"></div>
+  </div>
+  <p class="note">روز اقامت برابر اختلاف تاریخ خروج و ورود است؛ روز ورود شمرده می‌شود و روز خروج جزو روزهای اقامت نیست.</p>
+  <div class="actions">
+   <button type="submit" id="saveBtn">ذخیره اطلاعات</button>
+   <button type="button" class="secondary" id="clearBtn">پاک کردن فرم</button>
+  </div>
+ </form>
+</section>
+
+<div id="scannerPanel" class="scanner-panel hidden" role="dialog" aria-modal="true" aria-labelledby="scannerTitle">
+ <div class="scanner-card"><div class="scanner-head"><strong id="scannerTitle">اسکن شماره پرسنلی</strong><button type="button" id="closeScannerBtn" class="danger small">بستن</button></div>
+  <video id="scannerVideo" autoplay muted playsinline></video>
+  <p id="scannerStatus" class="note" aria-live="polite">دوربین در حال آماده‌سازی است...</p>
+ </div>
+</div>
+
+<section id="list" class="panel hidden">
+ <h2>فهرست مسافران</h2>
+ <label for="search">جست‌وجو با نام، شماره پرسنلی یا شماره پذیرش</label>
+ <input id="search" placeholder="نام یا شماره پرسنلی یا شماره پذیرش را وارد کنید...">
+ <div id="guestList" class="list"></div>
+</section>
+
+<section id="reports" class="panel hidden">
+ <h2>گزارش مدت اقامت</h2>
+ <div class="grid">
+  <div><label for="fromDate">از تاریخ (شمسی)</label><div class="date-wrap"><input id="fromDate" class="date-input" readonly placeholder="انتخاب تاریخ شمسی"><button type="button" class="date-trigger" data-date="fromDate" aria-label="انتخاب تاریخ شروع">▦</button><div class="calendar hidden" id="cal-fromDate"></div></div></div>
+  <div><label for="toDate">تا تاریخ (شمسی)</label><div class="date-wrap"><input id="toDate" class="date-input" readonly placeholder="انتخاب تاریخ شمسی"><button type="button" class="date-trigger" data-date="toDate" aria-label="انتخاب تاریخ پایان">▦</button><div class="calendar hidden" id="cal-toDate"></div></div></div>
+  <div><label for="filterYear">فیلتر سال شمسی</label><input id="filterYear" inputmode="numeric" maxlength="4" placeholder="مثلاً ۱۴۰۵"></div>
+  <div><label for="filterMonth">فیلتر ماه</label><select id="filterMonth"><option value="">همه ماه‌ها</option><option value="1">فروردین</option><option value="2">اردیبهشت</option><option value="3">خرداد</option><option value="4">تیر</option><option value="5">مرداد</option><option value="6">شهریور</option><option value="7">مهر</option><option value="8">آبان</option><option value="9">آذر</option><option value="10">دی</option><option value="11">بهمن</option><option value="12">اسفند</option></select></div>
+  <div><label for="filterPersonnel">شماره پرسنلی</label><input id="filterPersonnel" maxlength="40" placeholder="فیلتر بر اساس شماره پرسنلی"></div>
+  <div><label for="minElapsedDays">مدت حضور بیشتر از (روز)</label><input id="minElapsedDays" type="number" min="0" step="1" inputmode="numeric" placeholder="مثلاً ۳"></div>
+ </div>
+ <p class="note">با واردکردن عدد، فقط زائرانی نمایش داده می‌شوند که اکنون در موکب حضور دارند و تعداد روزهای سپری‌شده از تاریخ ورودشان تا امروز، بیشتر از عدد تعیین‌شده است. مثلاً عدد ۳ یعنی بیش از ۳ روز؛ دقیقاً ۳ روز شامل نمی‌شود.</p>
+ <div class="actions no-print"><button id="runReport">محاسبه گزارش</button><button class="secondary" id="printReport">چاپ / ذخیره PDF</button></div>
+ <div id="reportOutput" class="report-result">برای مشاهده گزارش، بازه تاریخ را وارد کنید یا دکمه محاسبه را بزنید.</div>
+ <hr>
+ <h2>تنظیم هشدار مدت حضور زائران</h2>
+ <div class="grid">
+  <div><label for="alertDays">هشدار پس از چند روز حضور؟</label><input id="alertDays" type="number" min="1" step="1" inputmode="numeric" placeholder="مثلاً ۳"></div>
+  <div><label>اعلان دستگاه</label><button type="button" class="secondary" id="enableNotifications">فعال‌سازی اعلان مرورگر</button></div>
+ </div>
+ <div class="actions no-print"><button id="saveAlertSettings">ذخیره تنظیم هشدار</button><button type="button" class="secondary" id="checkAlerts">بررسی هشدارها</button></div>
+ <p class="note">برای زائرانی که هنوز حاضر هستند و مدت حضورشان به تعداد روز تعیین‌شده یا بیشتر رسیده باشد، هشدار نمایش داده می‌شود. اعلان مرورگر نیازمند اجازه شماست. در حالت آفلاین، اعلان‌ها هنگام بازبودن نرم‌افزار یا مراجعه دوباره به آن بررسی می‌شوند؛ مرورگر بسته باشد، اجرای پس‌زمینه تضمین نمی‌شود.</p>
+ <div id="alertOutput" class="report-result">هشدارها هنوز تنظیم نشده‌اند.</div>
+ <hr>
+ <h2>مدت اقامت هر مسافر</h2><div id="durationList" class="list"></div>
+</section>
+
+<section id="backup" class="panel hidden">
+ <h2>پشتیبان‌گیری و انتقال اطلاعات</h2>
+ <p class="note">اطلاعات فقط در حافظه همین مرورگر و همین گوشی ذخیره می‌شود. با حذف داده‌های مرورگر یا پاک‌کردن برنامه ممکن است اطلاعات از بین برود؛ پس مرتب نسخه پشتیبان بگیرید و آن را در جای امن نگهداری کنید.</p>
+ <div class="actions">
+  <button id="exportJson">دریافت نسخه پشتیبان</button>
+  <button class="secondary" id="exportCsv">خروجی Excel (CSV)</button>
+  <label class="secondary" style="display:inline-flex;align-items:center;border-radius:9px;padding:10px 14px;cursor:pointer;font-weight:bold">بازیابی نسخه پشتیبان<input id="importJson" type="file" accept="application/json" hidden></label>
+ </div>
+ <p class="note">فایل CSV را می‌توانید با Excel باز کنید. برای گزارش کاغذی نیز از بخش گزارش‌گیری گزینه چاپ / ذخیره PDF را بزنید.</p>
+</section>
+</main>
+<script>
+const KEY='guesthouse_records_v1';
+// شناسه پایدار هر مرورگر؛ برای یکتایی پذیرش‌های آفلاین
+const CLIENT_KEY='mokeb_client_id_v1';
+function getClientId(){let v=localStorage.getItem(CLIENT_KEY);if(!v){v=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/-/g,'').slice(0,8).toUpperCase();localStorage.setItem(CLIENT_KEY,v)}return v;}
+const CLIENT_ID=getClientId();
+const $=id=>document.getElementById(id);
+const digits=s=>String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
+function showMessage(message,isError=false){const el=$('operationMessage');if(!el)return;el.textContent=String(message);el.classList.toggle('error',!!isError);el.classList.remove('hidden')}
+window.addEventListener('error',e=>showMessage('خطای داخلی برنامه: '+(e.message||'خطای نامشخص')+' — لطفاً این پیام را گزارش کنید.',true));
+window.addEventListener('unhandledrejection',e=>showMessage('خطا در اجرای عملیات: '+String(e.reason?.message||e.reason||'نامشخص'),true));
+function normDate(s){return digits(s).trim().replace(/[.-]/g,'/').replace(/\s/g,'')}
+function jalaliToJdn(jy,jm,jd){
+ jy=+jy; jm=+jm; jd=+jd;
+ let epbase=jy-(jy>=0?474:473), epyear=474+(epbase%2820);
+ let mdays=jm<=7?(jm-1)*31:(jm-1)*30+6;
+ return jd+mdays+Math.floor((epyear*682-110)/2816)+(epyear-1)*365+Math.floor(epbase/2820)*1029983+1948320;
+}
+function parseJ(s){
+ const m=normDate(s).match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/); if(!m)return null;
+ const y=+m[1],mo=+m[2],d=+m[3];
+ if(y<1200||mo<1||mo>12||d<1||d>(mo<=6?31:mo<=11?30:30))return null;
+ const j=jalaliToJdn(y,mo,d);
+ // Round-trip validity through Intl Persian calendar.
+ const dt=new Date((j-2440588)*86400000);
+ const parts=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'}).formatToParts(dt);
+ const get=t=>+parts.find(p=>p.type===t).value;
+ if(get('year')!==y||get('month')!==mo||get('day')!==d)return null;
+ return {y,mo,d,j,iso:`${y}/${String(mo).padStart(2,'0')}/${String(d).padStart(2,'0')}`};
+}
+function todayJ(){const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date());return {y:+p.find(x=>x.type==='year').value,mo:+p.find(x=>x.type==='month').value,d:+p.find(x=>x.type==='day').value};}
+function jdnToJalali(jdn){const dt=new Date((jdn-2440588)*86400000);const parts=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'}).formatToParts(dt);const get=t=>+parts.find(x=>x.type===t).value;return {y:get('year'),mo:get('month'),d:get('day'),j:jdn,iso:`${get('year')}/${String(get('month')).padStart(2,'0')}/${String(get('day')).padStart(2,'0')}`};}
+function setStayDatesFromDays(){const n=Number(digits($('stayDaysInput').value));if(!Number.isInteger(n)||n<1){alert('تعداد روز اقامت باید عدد صحیح و حداقل ۱ باشد.');return}let a=parseJ($('arrival').value);if(!a){const t=todayJ();a=parseJ(`${t.y}/${String(t.mo).padStart(2,'0')}/${String(t.d).padStart(2,'0')}`);$('arrival').value=a.iso}const b=jdnToJalali(a.j+n);$('departure').value=b.iso;}
+function syncStayFromDates(){const a=parseJ($('arrival').value),b=parseJ($('departure').value);if(a&&b){if(b.j<=a.j){$('stayDaysInput').value='';return}$('stayDaysInput').value=String(b.j-a.j)}}
+$('stayDaysInput').addEventListener('change',setStayDatesFromDays);
+
+const jalaliMonths=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+const weekDays=['ش','ی','د','س','چ','پ','ج'];
+function monthLength(y,m){const start=jalaliToJdn(y,m,1);const end=m===12?jalaliToJdn(y+1,1,1):jalaliToJdn(y,m+1,1);return end-start}
+function dateParts(value){const p=parseJ(value);return p?{y:p.y,m:p.mo,d:p.d}:todayJ()}
+const calendarState={};
+function renderCalendar(id){const box=$('cal-'+id),st=calendarState[id];if(!box||!st)return;
+ const today=todayJ();const first=jalaliToJdn(st.y,st.m,1);const offset=(new Date((first-2440588)*86400000).getUTCDay()+1)%7;const count=monthLength(st.y,st.m);const current=parseJ($(id).value);
+ let html=`<div class="cal-head"><button type="button" class="cal-nav" data-move="-1" data-id="${id}">‹</button><select data-month="${id}" aria-label="ماه">${jalaliMonths.map((m,i)=>`<option value="${i+1}" ${st.m===i+1?'selected':''}>${m}</option>`).join('')}</select><select data-year="${id}" aria-label="سال">${Array.from({length:31},(_,i)=>st.y-15+i).map(y=>`<option value="${y}" ${st.y===y?'selected':''}>${fa(y)}</option>`).join('')}</select><button type="button" class="cal-nav" data-move="1" data-id="${id}">›</button></div><div class="cal-week">${weekDays.map(d=>`<span>${d}</span>`).join('')}</div><div class="cal-days">`;
+ for(let i=0;i<offset;i++)html+='<span class="cal-empty"></span>';
+ for(let d=1;d<=count;d++){const isSel=current&&current.y===st.y&&current.mo===st.m&&current.d===d;const isToday=today.y===st.y&&today.mo===st.m&&today.d===d;html+=`<button type="button" class="cal-day ${isSel?'selected':''} ${isToday?'today':''}" data-day="${d}" data-id="${id}">${fa(d)}</button>`}
+ html+='</div>';box.innerHTML=html;
+ box.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>{st.m+=Number(b.dataset.move);if(st.m<1){st.m=12;st.y--}if(st.m>12){st.m=1;st.y++}renderCalendar(id)});
+ box.querySelector('[data-month]').onchange=e=>{st.m=+e.target.value;renderCalendar(id)};
+ box.querySelector('[data-year]').onchange=e=>{st.y=+e.target.value;renderCalendar(id)};
+ box.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{$(id).value=`${st.y}/${String(st.m).padStart(2,'0')}/${String(+b.dataset.day).padStart(2,'0')}`;box.classList.add('hidden');if(id==='arrival'||id==='departure')syncStayFromDates()});
+}
+document.querySelectorAll('.date-trigger').forEach(btn=>btn.addEventListener('click',()=>{const id=btn.dataset.date;document.querySelectorAll('.calendar').forEach(c=>c.classList.add('hidden'));calendarState[id]=dateParts($(id).value);renderCalendar(id);$('cal-'+id).classList.remove('hidden')}));
+document.addEventListener('click',e=>{if(!e.target.closest('.date-wrap'))document.querySelectorAll('.calendar').forEach(c=>c.classList.add('hidden'))});
+
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return []}}
+let guests=load();
+const CAPACITY_KEY='guesthouse_total_capacity_v1';
+function totalCapacity(){const n=Number(localStorage.getItem(CAPACITY_KEY));return Number.isInteger(n)&&n>0?n:0}
+function occupiedCount(){return guests.filter(isPresent).length}
+function updateCapacity(){const cap=totalCapacity(),used=occupiedCount(),left=cap?Math.max(0,cap-used):null;const inp=$('capacityTotal'),rem=$('capacityRemaining'),st=$('capacityStatus');if(inp&&document.activeElement!==inp)inp.value=cap||'';if(rem)rem.textContent=!cap?'ظرفیت را تعیین کنید':left===0?'ظرفیت تکمیل است':fa(left)+' نفر';if(st)st.textContent=cap?(left===0?'تمام ظرفیت فعلی اشغال شده است.':`ظرفیت کل: ${fa(cap)} نفر | افراد حاضر: ${fa(used)} نفر`):'ابتدا ظرفیت کل مکان را وارد کنید.'}
+$('capacityTotal').addEventListener('change',()=>{const n=Number(digits($('capacityTotal').value));if(!Number.isInteger(n)||n<1){localStorage.removeItem(CAPACITY_KEY);updateCapacity();return}localStorage.setItem(CAPACITY_KEY,String(n));updateCapacity()});
+function save(){localStorage.setItem(KEY,JSON.stringify(guests));renderAll();updateCapacity();checkAlerts(false)}
+function normalizeIdentity(value){return String(value??'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[ً-ٰٟـ]/g,'').replace(/[\s\u200c\u200f\u200e]+/g,' ').trim().toLocaleLowerCase('fa');}
+function normalizePersonnel(value){return digits(String(value??'').normalize('NFKC')).replace(/[\s\-]/g,'').toLocaleLowerCase('en');}
+function findCompletedDuplicate(candidate,excludeId){const nameKey=normalizeIdentity(candidate.name),personnelKey=normalizePersonnel(candidate.personnel),candidateYear=parseJ(candidate.arrival)?.y??jdnToJalali(candidate.inJ).y;return guests.find(g=>{const previousYear=parseJ(g.arrival)?.y??jdnToJalali(g.inJ).y;return g.id!==excludeId&&previousYear===candidateYear&&g.outJ<=candidate.inJ&&((nameKey&&normalizeIdentity(g.name)===nameKey)||(personnelKey&&normalizePersonnel(g.personnel)===personnelKey));});}
+function stayDays(g){return Math.max(0,g.outJ-g.inJ)}
+function nextAdmissionNo(){const t=todayJ();const prefix=String(t.d).padStart(2,'0')+String(t.mo).padStart(2,'0')+'-'+CLIENT_ID+'-';let max=0;for(const g of guests){const n=String(g.admissionNo||'');if(n.startsWith(prefix)){const seq=Number(n.slice(prefix.length));if(Number.isInteger(seq)&&seq>max)max=seq}}return prefix+String(max+1).padStart(3,'0')}
+function todayJdn(){const t=todayJ();return jalaliToJdn(t.y,t.mo,t.d)}
+function elapsedDays(g){return Math.max(0,todayJdn()-g.inJ)}
+function isPresent(g){const j=todayJdn();return g.inJ<=j&&j<g.outJ}
+const ALERT_KEY='guesthouse_alert_days_v1', ALERT_SENT_KEY='guesthouse_alert_sent_v1';
+function getAlertDays(){const n=Number(localStorage.getItem(ALERT_KEY));return Number.isInteger(n)&&n>0?n:null}
+function currentAlerts(){const n=getAlertDays();return n?guests.filter(g=>isPresent(g)&&elapsedDays(g)>=n).sort((a,b)=>elapsedDays(b)-elapsedDays(a)):[]}
+function checkAlerts(showNative=true){const n=getAlertDays(), rows=currentAlerts();const out=$('alertOutput');if(!n){if(out)out.innerHTML='برای دریافت هشدار، تعداد روز را وارد و تنظیمات را ذخیره کنید.';return}
+ const alertHtml=rows.length?`<b>هشدار اسکان: ${fa(rows.length)} زائر با ${fa(n)} روز یا بیشتر حضور</b>`+rows.map(g=>`<div class="person"><strong>${esc(g.name)}</strong><div class="meta">شماره پذیرش: ${esc(g.admissionNo||'—')} | شماره پرسنلی: ${esc(g.personnel)}<br>مدت حضور: <b>${fa(elapsedDays(g))} روز</b></div></div>`).join(''):'هیچ زائری به آستانه هشدار نرسیده است.';if(out)out.innerHTML=alertHtml;const global=$('globalAlert');if(global){global.innerHTML=rows.length?alertHtml:'';global.classList.toggle('hidden',!rows.length)}
+ const todayKey=todayJ().y+'/'+todayJ().mo+'/'+todayJ().d;let sent={};try{sent=JSON.parse(localStorage.getItem(ALERT_SENT_KEY)||'{}')}catch{}
+ if(showNative&&'Notification' in window&&Notification.permission==='granted'){rows.forEach(g=>{const k=todayKey+'_'+g.id;if(!sent[k]){new Notification('هشدار مدت اسکان زائر',{body:`${g.name} — ${elapsedDays(g)} روز حضور | پذیرش ${g.admissionNo||'—'}`});sent[k]=true}});localStorage.setItem(ALERT_SENT_KEY,JSON.stringify(sent))}
+}
+$('saveAlertSettings').onclick=()=>{const n=Number(digits($('alertDays').value));if(!Number.isInteger(n)||n<1){alert('تعداد روز هشدار باید عدد صحیح و حداقل ۱ باشد.');return}localStorage.setItem(ALERT_KEY,String(n));checkAlerts();alert('تنظیم هشدار ذخیره شد.')};
+$('checkAlerts').onclick=()=>checkAlerts(true);
+$('enableNotifications').onclick=async()=>{if(!('Notification' in window)){alert('این مرورگر از اعلان سیستم پشتیبانی نمی‌کند. هشدار داخل نرم‌افزار همچنان فعال است.');return}try{const p=await Notification.requestPermission();alert(p==='granted'?'اجازه اعلان فعال شد.':'اجازه اعلان داده نشد.');checkAlerts(true)}catch{alert('فعال‌سازی اعلان در این حالت مرورگر ممکن نیست.')}};
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderStats(){$('totalCount').textContent=fa(guests.length);$('presentCount').textContent=fa(guests.filter(isPresent).length);$('personDays').textContent=fa(guests.reduce((a,g)=>a+stayDays(g),0))}
+function guestCard(g){return `<article class="person"><div class="person-top"><strong>${esc(g.name)}</strong><span class="tag">${fa(stayDays(g))} روز اقامت</span></div><div class="meta">شماره پذیرش: ${esc(g.admissionNo||'—')}<br>شماره پرسنلی: ${esc(g.personnel)}<br>تماس: ${esc(g.phone||'—')}<br>ورود: ${fa(g.arrival)} | خروج: ${fa(g.departure)}<br>وضعیت: ${isPresent(g)?'حاضر':'خارج‌شده یا هنوز وارد نشده'}</div><div class="person-actions no-print"><button class="small secondary" onclick="editGuest('${g.id}')">ویرایش</button><button class="small danger" onclick="deleteGuest('${g.id}')">انصراف از پذیرش / حذف</button></div></article>`}
+function renderList(){const raw=$('search').value.trim().toLowerCase();const q=digits(raw).replace(/\s/g,'');const arr=guests.filter(g=>{const fields=[g.name,g.personnel,g.admissionNo].map(x=>String(x||'').toLowerCase());return !q||fields.some(x=>digits(x).replace(/\s/g,'').includes(q)||x.includes(raw))});$('guestList').innerHTML=arr.length?arr.sort((a,b)=>b.inJ-a.inJ).map(guestCard).join(''):(q?'<div class="empty">زائری با این مشخصات پیدا نشد.</div>':'<div class="empty">هنوز مسافری ثبت نشده است.</div>')}
+function renderDurations(){$('durationList').innerHTML=guests.length?guests.slice().sort((a,b)=>b.inJ-a.inJ).map(g=>`<article class="person"><strong>${esc(g.name)}</strong><div class="meta">از ${fa(g.arrival)} تا ${fa(g.departure)} — <b>${fa(stayDays(g))} روز</b></div></article>`).join(''):'<div class="empty">اطلاعاتی برای گزارش وجود ندارد.</div>'}
+function renderAll(){renderStats();renderList();renderDurations();updateCapacity()}
+function resetForm(){$('guestForm').reset();updateCapacity();document.querySelectorAll('.calendar').forEach(c=>c.classList.add('hidden'));$('editId').value='';$('stayDaysInput').value='';$('formTitle').textContent='ثبت مسافر جدید';$('saveBtn').textContent='ذخیره اطلاعات'}
+$('guestForm').addEventListener('submit',e=>{e.preventDefault();const editing=!!$('editId').value;const cap=totalCapacity();const a=parseJ($('arrival').value),b=parseJ($('departure').value);if(!a||!b){alert('تاریخ شمسی معتبر وارد کنید؛ قالب صحیح سال/ماه/روز است.');return}if(b.j<=a.j){alert('تاریخ خروج باید بعد از تاریخ ورود باشد.');return}
+$('stayDaysInput').value=String(b.j-a.j);const editId=$('editId').value;const id=editId||(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(16).slice(2));const old=guests.find(x=>x.id===id);if(!old&&!$('fullName').value.trim()){alert('نام و نام خانوادگی الزامی است.');return}if(!$('personnel').value.trim()){alert('شماره پرسنلی الزامی است.');return}const admissionNo=old?.admissionNo||nextAdmissionNo();const g={id,updatedAt:Date.now(),name:$('fullName').value.trim(),personnel:$('personnel').value.trim(),phone:$('phone').value.trim(),admissionNo,arrival:a.iso,departure:b.iso,inJ:a.j,outJ:b.j};const duplicate=findCompletedDuplicate(g,id);if(!old&&duplicate){alert('مسافر تکراری میباشد\nاین نام یا کد پرسنلی قبلاً ثبت شده و دوره اقامت او در تاریخ '+fa(duplicate.departure)+' پایان یافته است.');return}if(!editing&&(!cap||occupiedCount()>=cap)){alert(!cap?'ابتدا ظرفیت کل مکان را تعیین کنید.':'ظرفیت تکمیل است؛ امکان ثبت پذیرش جدید وجود ندارد.');return}if(old)guests=guests.map(x=>x.id===id?g:x);else guests.push(g);$('admissionNo').value=admissionNo;save();resetForm();showMessage('اطلاعات مسافر با موفقیت ذخیره شد. شماره پذیرش: '+admissionNo+' — برای مشاهده اطلاعات، به فهرست مسافران بروید.')});
+window.editGuest=id=>{const g=guests.find(x=>x.id===id);if(!g)return;$('fullName').value=g.name;$('personnel').value=g.personnel;$('phone').value=g.phone;$('admissionNo').value=g.admissionNo||'شماره قدیمی';$('arrival').value=g.arrival;$('departure').value=g.departure;$('stayDaysInput').value=String(stayDays(g));$('editId').value=id;$('formTitle').textContent='ویرایش اطلاعات مسافر';$('saveBtn').textContent='ذخیره تغییرات';showTab('form')};
+window.deleteGuest=id=>{const g=guests.find(x=>x.id===id);if(g&&confirm('پذیرش زائر «'+g.name+'» لغو و اطلاعات او حذف شود؟ این عملیات قابل بازگشت نیست.')){guests=guests.filter(x=>x.id!==id);save();if($('editId').value===id)resetForm()}};
+function showTab(id){try{const target=$(id);if(!target)throw Error('بخش درخواستی پیدا نشد: '+id);document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hidden',s.id!==id));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='list')renderList();if(id==='reports'){runReport();$('alertDays').value=getAlertDays()||'';checkAlerts(false)}if(id==='backup'){/* بخش پشتیبان‌گیری بدون وابستگی به داده‌های گزارش باز می‌شود. */}}catch(err){showMessage('بازکردن این بخش با خطا مواجه شد: '+(err.message||err),true)}}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+$('clearBtn').onclick=resetForm;$('search').addEventListener('input',renderList);
+function runReport(){
+ const from=$('fromDate').value.trim()?parseJ($('fromDate').value):null, to=$('toDate').value.trim()?parseJ($('toDate').value):null;
+ if(($('fromDate').value&&!from)||($('toDate').value&&!to)){$('reportOutput').textContent='تاریخ واردشده معتبر نیست.';return}
+ if(from&&to&&to.j<from.j){$('reportOutput').textContent='تاریخ پایان باید بعد از تاریخ شروع باشد.';return}
+ const ys=$('filterYear').value.trim()?digits($('filterYear').value).trim():''; const mo=$('filterMonth').value;
+ if(ys&&!/^\d{4}$/.test(ys)){ $('reportOutput').textContent='سال شمسی را به صورت چهاررقمی وارد کنید.';return }
+ if(mo&&!ys){$('reportOutput').textContent='برای فیلتر ماه، سال شمسی را هم وارد کنید.';return}
+ let periodStart=-Infinity,periodEnd=Infinity,periodLabel='بازه انتخابی';
+ if(ys){const y=+ys;periodStart=jalaliToJdn(y,mo?+mo:1,1);periodEnd=mo?(+mo===12?jalaliToJdn(y+1,1,1):jalaliToJdn(y,+mo+1,1)):jalaliToJdn(y+1,1,1);periodLabel=mo?`ماه ${$('filterMonth').selectedOptions[0].text} سال ${fa(y)}`:`سال ${fa(y)}`}
+ const lo=Math.max(from?.j??-Infinity,periodStart),hi=Math.min(to?to.j+1:Infinity,periodEnd);
+ if(hi<lo){$('reportOutput').textContent='ترکیب فیلترهای تاریخ، ماه و سال بازه معتبری ایجاد نمی‌کند.';return}
+ const personnel=digits($('filterPersonnel').value).trim();
+ const thresholdText=$('minElapsedDays').value.trim();
+ const threshold=thresholdText===''?null:Number(digits(thresholdText));
+ if(threshold!==null&&(!Number.isInteger(threshold)||threshold<0)){$('reportOutput').textContent='تعداد روز باید یک عدد صحیح و صفر یا بیشتر باشد.';return}
+ const rows=guests.filter(g=>g.inJ<hi&&g.outJ>lo&&(!personnel||digits(g.personnel).includes(personnel))&&(threshold===null||(isPresent(g)&&elapsedDays(g)>threshold)));
+ const total=rows.reduce((sum,g)=>sum+Math.max(0,Math.min(g.outJ,hi)-Math.max(g.inJ,lo)),0);
+ const full=rows.reduce((sum,g)=>sum+stayDays(g),0);
+ const elapsedTotal=rows.reduce((sum,g)=>sum+elapsedDays(g),0);
+ const thresholdLabel=threshold===null?'اعمال نشده':`فقط زائران حاضر با بیش از ${fa(threshold)} روز حضور`;
+ const details=rows.length?`<hr><b>فهرست زائران منطبق</b>${rows.slice().sort((a,b)=>b.inJ-a.inJ).map(g=>`<div class="person"><strong>${esc(g.name)}</strong><div class="meta">شماره پذیرش: ${esc(g.admissionNo||'—')} | شماره پرسنلی: ${esc(g.personnel)}<br>تاریخ ورود: ${fa(g.arrival)} | مدت حضور تا امروز: <b>${fa(elapsedDays(g))} روز</b></div></div>`).join('')}`:'<hr><div class="empty">زائری با این شرایط پیدا نشد.</div>';
+ $('reportOutput').innerHTML=`فیلتر زمانی: <b>${periodLabel}</b><br>شماره پرسنلی: <b>${personnel?esc($('filterPersonnel').value):'همه'}</b><br>فیلتر مدت حضور: <b>${thresholdLabel}</b><br>تعداد زائران منطبق: <b>${fa(rows.length)}</b><br>مجموع نفرروز در محدوده فیلتر: <b>${fa(total)}</b><br>مجموع روز اقامت کامل زائران منطبق: <b>${fa(full)}</b>${threshold!==null?`<br>مجموع روزهای سپری‌شده از ورود تا امروز: <b>${fa(elapsedTotal)}</b>`:''}${details}`;
+}
+// اسکن زنده بارکد/QR با دوربین خود گوشی (نیازمند HTTPS یا localhost و پشتیبانی BarcodeDetector)
+let scannerStream=null,scannerActive=false,scannerFrame=0,barcodeDetector=null;
+async function stopBarcodeScanner(){scannerActive=false;if(scannerFrame)cancelAnimationFrame(scannerFrame);scannerFrame=0;const video=$('scannerVideo');if(video)video.srcObject=null;if(scannerStream){scannerStream.getTracks().forEach(t=>t.stop());scannerStream=null}$('scannerPanel').classList.add('hidden')}
+async function scanFrame(){if(!scannerActive||!barcodeDetector)return;const video=$('scannerVideo');if(video&&video.readyState>=2){try{const codes=await barcodeDetector.detect(video);if(codes&&codes.length){const value=String(codes[0].rawValue||'').trim();if(value){$('personnel').value=value;showMessage('شماره پرسنلی از روی بارکد خوانده شد.');await stopBarcodeScanner();return}}}catch(err){$('scannerStatus').textContent='خواندن تصویر ناموفق بود؛ دوربین را ثابت نگه دارید.'}}if(scannerActive)scannerFrame=requestAnimationFrame(scanFrame)}
+async function startBarcodeScanner(){if(!navigator.mediaDevices?.getUserMedia){showMessage('مرورگر امکان دسترسی به دوربین را ندارد. برنامه را با Chrome و از طریق نشانی امن HTTPS باز کنید.',true);return}if(!('BarcodeDetector' in window)){showMessage('قابلیت اسکن زنده در این مرورگر پشتیبانی نمی‌شود. از Chrome به‌روز در Android و نشانی HTTPS استفاده کنید؛ تایپ دستی همچنان فعال است.',true);return}try{const supported=await BarcodeDetector.getSupportedFormats();const formats=['qr_code','code_128','code_39','code_93','ean_13','ean_8','upc_a','upc_e','itf','codabar','data_matrix','pdf417','aztec'].filter(x=>supported.includes(x));if(!formats.length)throw Error('فرمت بارکد قابل پشتیبانی پیدا نشد.');barcodeDetector=new BarcodeDetector({formats});$('scannerPanel').classList.remove('hidden');$('scannerStatus').textContent='بارکد را مقابل دوربین قرار دهید.';scannerStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});const video=$('scannerVideo');video.srcObject=scannerStream;await video.play();scannerActive=true;scanFrame()}catch(err){await stopBarcodeScanner();showMessage('فعال‌سازی دوربین یا اسکن ناموفق بود: '+(err.message||'دسترسی دوربین ممکن نیست')+' — مجوز دوربین و اتصال HTTPS را بررسی کنید.',true)}}
+$('scanBarcodeBtn').addEventListener('click',startBarcodeScanner);$('closeScannerBtn').addEventListener('click',stopBarcodeScanner);$('scannerPanel').addEventListener('click',e=>{if(e.target===$('scannerPanel'))stopBarcodeScanner()});window.addEventListener('pagehide',stopBarcodeScanner);
+
+$('runReport').onclick=runReport;$('printReport').onclick=()=>window.print();
+function download(name,content,type){try{if(window.AndroidBridge&&typeof window.AndroidBridge.saveFile==='function'){const blob=new Blob([content],{type});const reader=new FileReader();reader.onload=()=>{try{const b64=String(reader.result).split(',')[1]||'';const ok=window.AndroidBridge.saveFile(name,type,b64);showMessage(ok?'فایل پشتیبان در پوشه Downloads ذخیره شد.':'ذخیره فایل انجام نشد؛ برنامه را در Chrome باز کنید.',!ok)}catch(err){showMessage('ذخیره فایل ناموفق بود: '+(err.message||err),true)}};reader.onerror=()=>showMessage('خواندن فایل پشتیبان ناموفق بود.',true);reader.readAsDataURL(blob);return}const fallback=new Blob([content],{type});const url=URL.createObjectURL(fallback);const a=document.createElement('a');a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},30000);showMessage('درخواست تهیه فایل پشتیبان صادر شد.',false)}catch(err){showMessage('تهیه فایل پشتیبان ناموفق بود: '+(err.message||err),true)}}
+$('exportJson').onclick=()=>download('backup-mosaferkhane.json',JSON.stringify(guests,null,2),'application/json');
+$('exportCsv').onclick=()=>{const rows=[['نام و نام خانوادگی','شماره پذیرش','شماره پرسنلی','شماره تماس','تاریخ ورود','تاریخ خروج','روز اقامت'],...guests.map(g=>[g.name,g.admissionNo||'',g.personnel,g.phone,g.arrival,g.departure,stayDays(g)])];const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');download('gozaresh-mosaferan.csv',csv,'text/csv;charset=utf-8')};
+$('importJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data)||!data.every(g=>g.name&&g.personnel&&Number.isFinite(g.inJ)&&Number.isFinite(g.outJ)))throw Error();data.forEach(g=>{if(g.admissionNo===undefined)g.admissionNo='';delete g.room;});if(confirm('اطلاعات فعلی با نسخه پشتیبان جایگزین شود؟')){guests=data;save();alert('بازیابی انجام شد.')}}catch{alert('فایل پشتیبان معتبر نیست.')}e.target.value=''};
+renderAll();$('alertDays').value=getAlertDays()||'';checkAlerts(true);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAlerts(true)});window.addEventListener('focus',()=>checkAlerts(true));setInterval(()=>{if(!document.hidden)checkAlerts(true)},5*60*1000);
+updateCapacity();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(err => console.error('PWA offline setup:', err));
+  });
+}
+</script>
+
+</body></html>
