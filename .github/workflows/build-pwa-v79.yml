@@ -3,9 +3,6 @@ name: Build and deploy Mokeb PWA from version 79
 on:
   push:
     branches: [dual-app-role-v79]
-    paths:
-      - '.github/workflows/build-pwa-v79.yml'
-      - 'web/index.html.bz2'
   workflow_dispatch:
 
 permissions:
