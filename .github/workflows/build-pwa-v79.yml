@@ -76,6 +76,9 @@ jobs:
           (out / 'sw.js').write_text(sw, encoding='utf-8')
           print('PWA generated from compressed version 79 source')
           PY
+      - name: Preserve the installation landing page
+        run: |
+          if [ -f docs/install.html ]; then cp docs/install.html dist/install.html; fi
       - name: Publish generated PWA files to docs folder
         run: |
           rm -rf docs
