@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b55"><meta name="description" content="نصب برنامه مدیریت اسکان زائرین موکب شهدای بهبهان">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<title>نصب اپلیکیشن موکب</title>
+<style>
+:root{color-scheme:light;--g:#176b55;--ink:#172b25;--muted:#64756e;--line:#e1eae5}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;font-family:Tahoma,Arial,sans-serif;background:linear-gradient(160deg,#e7f2ec,#f3f7f5 48%,#fff);color:var(--ink)}main{width:min(100%,470px);padding:28px 22px;background:#fff;border:1px solid var(--line);border-radius:25px;box-shadow:0 18px 55px #174d3914;text-align:center}.logo{width:88px;height:88px;border-radius:24px;background:#e8f3ed;display:grid;place-items:center;margin:0 auto 15px}.logo img{width:70px;height:70px}h1{font-size:24px;margin:8px 0}.sub{color:var(--muted);font-size:14px;line-height:2;margin:0 auto 22px}.primary,.secondary{display:block;width:100%;border-radius:14px;padding:15px;font: bold 16px Tahoma,Arial,sans-serif;text-decoration:none}.primary{border:0;background:var(--g);color:white;cursor:pointer}.primary:disabled{opacity:.55}.secondary{margin-top:11px;border:1px solid var(--line);color:#104b3d}.panel{margin-top:18px;text-align:right;background:#f7faf8;border:1px solid var(--line);border-radius:15px;padding:15px}.panel h2{font-size:15px;margin:0 0 8px}.panel p,.panel li{font-size:13px;line-height:2;color:#53645d}.panel ol{padding-right:20px;margin:8px 0 0}.status{font-size:13px;line-height:1.9;margin-top:12px;color:#104b3d;min-height:24px}.note{font-size:12px;line-height:1.9;color:var(--muted);margin:15px 2px 0}.hidden{display:none!important}
+</style></head>
+<body><main>
+<div class="logo"><img src="./icons/icon.svg" alt="آیکون موکب"></div>
+<h1>نصب اپلیکیشن موکب</h1><p class="sub">سامانه مدیریت اسکان زائرین موکب شهدای بهبهان<br>برای دسترسی سریع، برنامه را به صفحهٔ اصلی گوشی اضافه کنید.</p>
+<button id="install" class="primary" type="button">نصب موکب</button><div id="status" class="status" role="status" aria-live="polite"></div>
+<section id="iosHelp" class="panel hidden"><h2>افزودن به صفحهٔ اصلی آیفون</h2><ol><li>این صفحه را در Safari باز کنید.</li><li>دکمهٔ اشتراک‌گذاری (Share) را بزنید.</li><li>گزینهٔ Add to Home Screen (افزودن به صفحهٔ اصلی) را انتخاب کنید.</li><li>در پایان Add را بزنید.</li></ol></section>
+<section id="androidHelp" class="panel hidden"><h2>نصب در گوشی اندروید</h2><p>اگر پنجرهٔ نصب خودکار نمایش داده نشد، از منوی Chrome گزینهٔ «Install app» یا «افزودن به صفحه اصلی» را انتخاب کنید.</p></section>
+<section id="otherHelp" class="panel hidden"><h2>افزودن به صفحهٔ اصلی</h2><p>از منوی مرورگر گزینهٔ Install app یا Add to Home Screen را انتخاب کنید.</p></section>
+<a class="secondary" href="./">ورود به برنامه موکب</a><p class="note">نصب فقط پس از تأیید شما در پنجرهٔ مرورگر انجام می‌شود. هیچ برنامه‌ای بدون اجازهٔ شما نصب نخواهد شد.</p>
+</main>
+<script>
+(()=>{const b=document.getElementById('install'),s=document.getElementById('status'),ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),android=/Android/i.test(ua),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;let promptEvent=null;
+if(standalone){b.textContent='برنامه نصب شده است';b.disabled=true;s.textContent='موکب روی صفحهٔ اصلی شما نصب شده است.'}
+else if(ios){b.textContent='راهنمای نصب آیفون';b.disabled=true;document.getElementById('iosHelp').classList.remove('hidden');s.textContent='برای نصب در آیفون، مراحل زیر را در Safari انجام دهید.'}
+else if(android){document.getElementById('androidHelp').classList.remove('hidden');s.textContent='برای شروع نصب، دکمهٔ زیر را بزنید.'}
+else{b.textContent='راهنمای افزودن به صفحه اصلی';b.disabled=true;document.getElementById('otherHelp').classList.remove('hidden');s.textContent='گزینهٔ افزودن به صفحهٔ اصلی را از منوی مرورگر انتخاب کنید.'}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;if(!standalone){b.disabled=false;b.textContent='نصب موکب'}});
+b.addEventListener('click',async()=>{if(promptEvent){promptEvent.prompt();const choice=await promptEvent.userChoice;s.textContent=choice&&choice.outcome==='accepted'?'درخواست نصب تأیید شد؛ مراحل نصب را در مرورگر کامل کنید.':'نصب انجام نشد. هر زمان خواستید دوباره اقدام کنید.';promptEvent=null;b.disabled=true}else if(android){s.textContent='اگر پنجره نصب باز نشد، از منوی سه‌نقطهٔ Chrome گزینهٔ Install app یا افزودن به صفحه اصلی را انتخاب کنید.'}});
+addEventListener('appinstalled',()=>{s.textContent='برنامه موکب با موفقیت نصب شد.';b.textContent='برنامه نصب شد';b.disabled=true});
+})();
+</script></body></html>
